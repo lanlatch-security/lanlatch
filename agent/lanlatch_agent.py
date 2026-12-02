@@ -778,6 +778,33 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
                 count = engine.unblock_all()
                 return self._send_json(200, {"ok": True, "removed": count})
 
+            if self.path == "/api/ai-chat":
+                question = str(payload.get("question", "")).strip()
+                if not question:
+                    return self._send_json(400, {"ok": False, "error": "Empty question"})
+                # Optional free local Ollama LLM bridge (if user has Ollama installed locally)
+                try:
+                    sys_prompt = (
+                        "You are LanLatch AI, a helpful white-hat cybersecurity expert. "
+                        f"Current host state: {len(engine.alerts)} active alerts, {len(engine.blocked)} blocked IPs, "
+                        f"Auto-Block={'ON' if engine.auto_block else 'OFF'}. Give concise, defensive-only advice."
+                    )
+                    req_body = json.dumps({
+                        "model": payload.get("model", "llama3.2"),
+                        "prompt": f"{sys_prompt}\n\nUser: {question}\nAssistant:",
+                        "stream": False,
+                    }).encode("utf-8")
+                    req = urllib.request.Request(
+                        "http://127.0.0.1:11434/api/generate",
+                        data=req_body,
+                        headers={"Content-Type": "application/json"},
+                    )
+                    with urllib.request.urlopen(req, timeout=20) as resp:
+                        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    return self._send_json(200, {"ok": True, "source": "ollama", "reply": data.get("response", "").strip()})
+                except Exception:
+                    return self._send_json(200, {"ok": True, "source": "builtin", "reply": ""})
+
             if self.path == "/api/trace":
                 ip = str(payload.get("ip", "")).strip()
                 res = engine.trace_ip_location(ip)

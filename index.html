@@ -800,11 +800,18 @@
           <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
         </div>
         <div>
-          <h3 class="text-xs sm:text-sm font-semibold text-white">LanLatch™ AI Assistant</h3>
-          <p class="text-[10px] text-emerald-300">100% Free • Private On-Device Helper</p>
+          <h3 class="text-xs sm:text-sm font-semibold text-white">LanLatch™ Cyber Expert AI</h3>
+          <p class="text-[10px] text-emerald-300">100% Free • Type or Talk • On-Device</p>
         </div>
       </div>
-      <button id="btn-close-ai" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1.5">&times;</button>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-ai-voice-out" type="button" role="switch" aria-checked="false" title="Read AI replies aloud"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+          <i data-lucide="volume-2" class="w-3 h-3"></i>
+          <span id="ai-voice-out-label">Voice: OFF</span>
+        </button>
+        <button id="btn-close-ai" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1.5">&times;</button>
+      </div>
     </div>
 
     <div id="ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
@@ -819,7 +826,11 @@
     </div>
 
     <form id="form-ai-chat" class="p-3 border-t border-slate-800 bg-slate-950 flex gap-2">
-      <input id="input-ai-chat" type="text" placeholder="Ask what's happening or say 'turn on auto-block'..."
+      <button id="btn-ai-mic" type="button" title="Talk to LanLatch AI"
+        class="shrink-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors flex items-center gap-1">
+        <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+      </button>
+      <input id="input-ai-chat" type="text" placeholder="Type or tap mic to ask any cybersecurity question..."
         class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500" />
       <button type="submit" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">Send</button>
     </form>
@@ -2392,7 +2403,36 @@
           return 'I opened the GitHub Setup tab! Unzip lanlatch-github-repo.zip, upload the files to your public GitHub repo, enable Settings -> Pages (main / root), and run start_windows.bat (as Admin) or sudo ./start_mac_linux.sh on your computer.';
         }
 
-        return 'I can help explain alerts, ports (like 445, 3389, 4444, 32400, or 8089), or run actions for you! Try asking: "What is going on right now?", "Block all active alerts", "Turn on auto-block", or "Are Plex and Channels DVR safe?"';
+        // Expert Cybersecurity Knowledge Base
+        if (q.includes('being hacked') || q.includes('hacked right now') || q.includes('emergency') || q.includes('compromised')) {
+          return 'EMERGENCY INCIDENT RESPONSE (Do these in order):\n1. Isolate: Disconnect Wi-Fi/Ethernet immediately if you see active unauthorized mouse movement or file encryption.\n2. Block & Capture: In LanLatch, click "Block all threats" and export your JSON log for evidence.\n3. Clean Device: From a SEPARATE clean phone/PC, change passwords for email, banking, and Apple/Google/Microsoft accounts and revoke active sessions.\n4. Scan: Run a full offline Windows Defender / Malwarebytes scan before reconnecting.\n5. Check Persistence: Inspect Startup apps, scheduled tasks, browser extensions, and email forwarding rules.';
+        }
+
+        if (q.includes('ransomware') || q.includes('encrypted')) {
+          return 'RANSOMWARE DEFENSE & RESPONSE:\n• Do NOT pay the ransom (no guarantee of decryption and funds further attacks).\n• Immediately unplug Ethernet / turn off Wi-Fi so it cannot spread across your LAN or NAS.\n• Keep SMB (Port 445) and RDP (Port 3389) closed to the internet — LanLatch flags both in Local Self-Audit.\n• Always keep an offline or immutable cloud backup (3-2-1 backup rule) so you can wipe and restore cleanly.';
+        }
+
+        if (q.includes('router') || q.includes('wifi') || q.includes('wi-fi') || q.includes('home network')) {
+          return 'EXPERT HOME ROUTER HARDENING CHECKLIST:\n1. Update router firmware and change the default admin login password.\n2. Use WPA3-Personal (or WPA2-AES) Wi-Fi encryption; disable WPS and remote WAN management.\n3. Disable UPnP if you don\'t need automatic port forwarding, and only forward ports you explicitly use.\n4. Put smart TVs/IoT gadgets on a separate Guest Wi-Fi network.\n5. Set router DNS to Quad9 (9.9.9.9) or Cloudflare Security (1.1.1.2) to block malware domains network-wide.';
+        }
+
+        if (q.includes('password') || q.includes('2fa') || q.includes('mfa') || q.includes('account takeover')) {
+          return 'ACCOUNT & PASSWORD EXPERT ADVICE:\n• Use a unique 16+ character random password for every site (try our offline Password Checker in Active Defense) stored in a password manager (Bitwarden, 1Password, or Apple/Google Passwords).\n• Turn on App-based 2FA (Authenticator app or Passkey/Hardware key) instead of SMS wherever possible.\n• If an account was breached, revoke all active login sessions and check your email settings for hidden forwarding rules.';
+        }
+
+        if (q.includes('ddos') || q.includes('dos attack') || q.includes('flood')) {
+          return 'DDoS & CONNECTION FLOOD DEFENSE:\n• LanLatch detects rapid connection floods on your PC and blocks offending IPs automatically when Auto-Block is ON.\n• If a true volumetric DDoS saturates your home internet pipe, rebooting your modem (or asking your ISP to rotate your dynamic IP) is the fastest home mitigation; for websites, put Cloudflare in front of your origin IP.';
+        }
+
+        if (q.includes('vpn') || q.includes('tor') || q.includes('proxy') || q.includes('public wifi')) {
+          return 'VPN & PUBLIC WI-FI SECURITY:\n• On public Wi-Fi (cafes, airports, hotels), use a reputable no-logs VPN and verify HTTPS on every site.\n• For remote access to home services like Plex, Channels DVR, or RDP, a private WireGuard or Tailscale VPN is far safer than opening raw ports to the internet.';
+        }
+
+        if (q.includes('keylogger') || q.includes('rat') || q.includes('trojan') || q.includes('malware')) {
+          return 'SPYWARE / KEYLOGGER / TROJAN DETECTION:\n• Watch for unknown processes connecting outbound to ports 1337, 4444, 5555, 6667, or 31337 — LanLatch flags these with the local app name.\n• Check Task Manager / Activity Monitor startup items, browser extensions, and recently installed programs.\n• Enable LanLatch\'s Anti-Phishing & Spyware Domain Shield (--enable-domain-shield) to sinkhole known spyware C2 domains to 0.0.0.0.';
+        }
+
+        return 'I\'m your built-in Cybersecurity Expert AI! Ask me about ransomware, spyware/keyloggers, phishing, router/Wi-Fi hardening, DDoS, VPNs, passwords/2FA, emergency "I think I\'m being hacked" steps, any port (22, 445, 3389, 4444, 32400, 8089), or tell me to run actions like "What is going on?", "Block all active alerts", or "Turn on auto-block".';
       }
 
       document.getElementById('btn-open-ai').addEventListener('click', () => {
@@ -2408,6 +2448,76 @@
         document.getElementById('ai-drawer').classList.add('hidden');
       });
 
+      let aiVoiceOut = false;
+      function speakAiText(text) {
+        if (!aiVoiceOut) return;
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text.replace(/[•\n]+/g, '. '));
+            utter.rate = 1.03;
+            window.speechSynthesis.speak(utter);
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById('btn-ai-voice-out').addEventListener('click', () => {
+        aiVoiceOut = !aiVoiceOut;
+        const btn = document.getElementById('btn-ai-voice-out');
+        const lbl = document.getElementById('ai-voice-out-label');
+        btn.setAttribute('aria-checked', String(aiVoiceOut));
+        lbl.textContent = aiVoiceOut ? 'Voice: ON' : 'Voice: OFF';
+        btn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition-colors ' + (
+          aiVoiceOut ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+        );
+        if (!aiVoiceOut) {
+          try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        showToast(aiVoiceOut ? 'AI voice replies enabled.' : 'AI voice replies muted.', 'emerald');
+      });
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+      document.getElementById('btn-ai-mic').addEventListener('click', () => {
+        if (!SpeechRec) {
+          showToast('Voice microphone requires Chrome, Edge, or Safari on your computer.', 'amber');
+          return;
+        }
+        const micBtn = document.getElementById('btn-ai-mic');
+        if (isListening && recognition) {
+          recognition.stop();
+          return;
+        }
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = 'en-US';
+          recognition.interimResults = false;
+          recognition.maxAlternatives = 1;
+          recognition.onstart = () => {
+            isListening = true;
+            micBtn.className = 'shrink-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white border border-rose-400 animate-pulse flex items-center gap-1';
+            showToast('Listening... speak your cybersecurity question!', 'emerald');
+          };
+          recognition.onresult = (ev) => {
+            const spoken = ev.results[0][0].transcript;
+            document.getElementById('input-ai-chat').value = spoken;
+            sendAiPrompt(spoken);
+            document.getElementById('input-ai-chat').value = '';
+          };
+          recognition.onerror = () => {
+            showToast('Microphone unavailable or permission denied — you can type your question instead.', 'amber');
+          };
+          recognition.onend = () => {
+            isListening = false;
+            micBtn.className = 'shrink-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors flex items-center gap-1';
+          };
+          recognition.start();
+        } catch (_) {
+          showToast('Could not start voice recognition in this browser.', 'amber');
+        }
+      });
+
       function sendAiPrompt(text) {
         const clean = text.trim();
         if (!clean) return;
@@ -2415,6 +2525,7 @@
         const reply = generateAiReply(clean);
         aiHistory.push({ role: 'ai', text: reply });
         renderAiMessages();
+        speakAiText(reply);
       }
 
       document.getElementById('form-ai-chat').addEventListener('submit', (e) => {
