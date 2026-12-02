@@ -34,7 +34,11 @@ from pathlib import Path
 
 SENSITIVE_PORTS = {21, 22, 23, 25, 135, 139, 445, 1433, 3306, 3389, 4444, 5900}
 SPYWARE_C2_PORTS = {1337, 4444, 5555, 6667, 31337}
-PROTECTED_DOMAINS = {"localhost", "plex.tv", "app.plex.tv", "plex.direct", "getchannels.com", "github.com"}
+PROTECTED_DOMAINS = {
+    "localhost", "plex.tv", "app.plex.tv", "plex.direct", "getchannels.com",
+    "github.com", "google.com", "googleapis.com", "gstatic.com",
+    "googleusercontent.com", "cloudflare.com", "microsoft.com", "apple.com",
+}
 DOMAIN_THREAT_FEEDS = [
     ("URLHaus Malware/Phishing", "https://urlhaus.abuse.ch/downloads/hostfile/"),
     ("StevenBlack Spyware/Malware", "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"),
@@ -181,7 +185,9 @@ class DomainShieldManager:
             return False, "No domain_blocklist.txt found; run --sync-domains first."
         domains = [
             d.strip().lower() for d in self.blocklist_path.read_text(encoding="utf-8", errors="ignore").splitlines()
-            if d.strip() and not d.strip().startswith("#") and d.strip().lower() not in PROTECTED_DOMAINS
+            if d.strip() and not d.strip().startswith("#")
+            and d.strip().lower() not in PROTECTED_DOMAINS
+            and not any(d.strip().lower().endswith("." + p) for p in PROTECTED_DOMAINS)
         ]
         if self.dry_run:
             return True, f"[DRY-RUN] Would block {len(domains)} phishing/spyware domains in {self.hosts_path}"
@@ -215,7 +221,7 @@ class FirewallManager:
         if self.dry_run:
             return True, f"[DRY-RUN] Would run: {' '.join(cmd)}"
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
             ok = proc.returncode == 0
             msg = (proc.stdout or proc.stderr or "").strip()
             return ok, msg
@@ -226,19 +232,15 @@ class FirewallManager:
         if not is_valid_ip(ip):
             return False, "Invalid IP address"
         if self.dry_run:
-            return True, f"[DRY-RUN] Simulated firewall rule for {ip}"
+            return True, f"[DRY-RUN] Simulated inbound firewall rule for {ip}"
         rule = f"LanLatch_Block_{ip.replace('.', '_').replace(':', '_')}"
 
         if self.os_name == "windows":
-            ok1, m1 = self._run([
+            # Only block INBOUND connections so normal outbound web browsing is never broken
+            return self._run([
                 "netsh", "advfirewall", "firewall", "add", "rule",
                 f"name={rule}_IN", "dir=in", "action=block", f"remoteip={ip}"
             ])
-            ok2, m2 = self._run([
-                "netsh", "advfirewall", "firewall", "add", "rule",
-                f"name={rule}_OUT", "dir=out", "action=block", f"remoteip={ip}"
-            ])
-            return (ok1 and ok2), (m1 or m2)
 
         if self.os_name == "linux":
             if shutil.which("ufw"):
@@ -275,6 +277,19 @@ class FirewallManager:
             return self._run(["pfctl", "-t", "lanlatch_blocked", "-T", "delete", ip])
 
         return False, f"Unsupported OS: {self.os_name}"
+
+    def unblock_all_rules(self) -> tuple[bool, str]:
+        """Removes all LanLatch firewall rules from the OS (even from previous sessions)."""
+        if self.dry_run:
+            return True, "[DRY-RUN] Would remove all LanLatch firewall rules"
+        if self.os_name == "windows":
+            return self._run([
+                "powershell", "-NoProfile", "-Command",
+                "Get-NetFirewallRule | Where-Object { $_.DisplayName -like 'LanLatch_Block_*' } | Remove-NetFirewallRule"
+            ])
+        if self.os_name == "darwin":
+            return self._run(["pfctl", "-t", "lanlatch_blocked", "-T", "flush"])
+        return True, "Cleared tracked rules."
 
 
 class HoneypotTrap:
@@ -326,7 +341,7 @@ class HoneypotTrap:
                 except Exception:
                     pass
             with self.engine.lock:
-                if remote_ip not in self.engine.whitelist and remote_ip not in self.engine.blocked:
+                if not self.engine.is_trusted_ip(remote_ip) and remote_ip not in self.engine.blocked:
                     self.engine._record_threat(
                         remote_ip,
                         f"Honeypot Decoy Trap Triggered (Port {port})",
@@ -529,7 +544,7 @@ class LanLatchEngine:
             pass
         return mapping
 
-    def _parse_netstat_connections(self) -> list[tuple[str, int, str]]:
+    def _parse_netstat_connections(self) -> list[tuple[str, int, int, str]]:
         os_name = platform.system().lower()
         pid_map = self._get_windows_pid_map() if os_name == "windows" else {}
         cmd = ["netstat", "-ano"] if os_name == "windows" else (
@@ -548,7 +563,7 @@ class LanLatchEngine:
             matches = ip_port_re.findall(line)
             if len(matches) >= 2:
                 _, local_port_str = matches[0]
-                remote_ip, _ = matches[1]
+                remote_ip, remote_port_str = matches[1]
                 if remote_ip in ("0.0.0.0", "127.0.0.1") or not is_valid_ip(remote_ip):
                     continue
                 proc_name = "System / Unknown"
@@ -561,7 +576,7 @@ class LanLatchEngine:
                     if m:
                         proc_name = m.group(1)
                 try:
-                    results.append((remote_ip, int(local_port_str), proc_name))
+                    results.append((remote_ip, int(local_port_str), int(remote_port_str), proc_name))
                 except ValueError:
                     continue
         return results
@@ -583,10 +598,11 @@ class LanLatchEngine:
         conns = self._parse_netstat_connections()
         with self.lock:
             self.connections_count = len(conns)
-            for remote_ip, local_port, proc_name in conns:
+            for remote_ip, local_port, remote_port, proc_name in conns:
                 if self.is_trusted_ip(remote_ip) or remote_ip in self.blocked:
                     continue
-                if local_port in self.allowed_ports:
+                # Skip normal outbound web/DNS (remote ports 80, 443, 53, 123) and allowed local apps (Plex, Channels DVR)
+                if local_port in self.allowed_ports or remote_port in self.allowed_ports:
                     continue
                 if self.is_blacklisted(remote_ip):
                     self._record_threat(
@@ -599,36 +615,36 @@ class LanLatchEngine:
                         force_auto_block=self.auto_block_blacklist,
                     )
                     continue
-                self.recent_events.append((now, remote_ip, local_port, proc_name))
+                self.recent_events.append((now, remote_ip, local_port, remote_port, proc_name))
 
             while self.recent_events and now - self.recent_events[0][0] > 30:
                 self.recent_events.popleft()
 
             ports_by_ip = collections.defaultdict(set)
             hits_by_ip = collections.Counter()
-            sensitive_hits = collections.defaultdict(set)
+            c2_hits = collections.defaultdict(set)
             proc_by_ip = {}
 
-            for _, rip, lport, pname in self.recent_events:
+            for _, rip, lport, rport, pname in self.recent_events:
                 ports_by_ip[rip].add(lport)
                 hits_by_ip[rip] += 1
                 proc_by_ip[rip] = pname
-                if lport in SENSITIVE_PORTS:
-                    sensitive_hits[rip].add(lport)
+                if rport in SPYWARE_C2_PORTS or lport in SPYWARE_C2_PORTS:
+                    c2_hits[rip].add(rport if rport in SPYWARE_C2_PORTS else lport)
 
             for rip, ports in ports_by_ip.items():
-                if rip in self.whitelist or rip in self.blocked:
+                if self.is_trusted_ip(rip) or rip in self.blocked:
                     continue
                 reason = None
                 severity = "medium"
-                if len(ports) >= self.port_scan_threshold:
+                if c2_hits.get(rip):
+                    reason = "Suspected Spyware / RAT Outbound Beaconing"
+                    severity = "critical"
+                elif len(ports) >= self.port_scan_threshold:
                     reason = "Port Scan Detected"
                     severity = "high"
                 elif hits_by_ip[rip] >= self.flood_threshold:
                     reason = "Connection Flood / Brute-Force Spike"
-                    severity = "critical"
-                elif any(p in SPYWARE_C2_PORTS for p in ports):
-                    reason = "Suspected Spyware / RAT Outbound Beaconing"
                     severity = "critical"
 
                 if reason:
@@ -702,6 +718,7 @@ class LanLatchEngine:
             ips = list(self.blocked.keys())
         for ip in ips:
             self.unblock_ip(ip)
+        self.firewall.unblock_all_rules()
         return len(ips)
 
     def get_state(self) -> dict:
@@ -869,7 +886,7 @@ def main():
     parser.add_argument("--sync-domains", action="store_true", help="Download free phishing & spyware domain blocklists")
     parser.add_argument("--enable-domain-shield", action="store_true", help="Block phishing & spyware domains via OS hosts file")
     parser.add_argument("--disable-domain-shield", action="store_true", help="Remove LanLatch domain shield from OS hosts file")
-    parser.add_argument("--unblock-all", action="store_true", help="Remove all tracked blocks and exit")
+    parser.add_argument("--unblock-all", action="store_true", help="Remove all LanLatch firewall blocks and exit")
     args = parser.parse_args()
 
     web_root = resource_base_dir()
@@ -900,7 +917,8 @@ def main():
 
     engine = LanLatchEngine(blacklist_path=blacklist_path, dry_run=args.dry_run, ban_hours=args.ban_hours)
     if args.unblock_all:
-        print("LanLatch: Rollback complete.")
+        ok, msg = engine.firewall.unblock_all_rules()
+        print(f"LanLatch: Rollback complete. {msg}")
         return
 
     # Optional white-hat decoy honeypot trap
