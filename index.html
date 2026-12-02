@@ -885,6 +885,12 @@
         <button id="btn-save-gemini-key" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Save</button>
         <button id="btn-clear-gemini-key" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Clear</button>
       </div>
+      <div class="pt-1.5 border-t border-slate-800/80 flex items-center gap-1.5">
+        <select id="select-ai-voice" aria-label="Choose AI voice" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500">
+          <option value="">Auto (Best Natural Voice)</option>
+        </select>
+        <button id="btn-test-voice" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">Test Voice</button>
+      </div>
     </div>
 
     <div id="ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
@@ -2593,17 +2599,86 @@
       });
 
       let aiVoiceOut = false;
-      function speakAiText(text) {
-        if (!aiVoiceOut) return;
+      let selectedVoiceName = '';
+      try { selectedVoiceName = localStorage.getItem('lanlatch_ai_voice') || ''; } catch (_) {}
+
+      function scoreNaturalVoice(v) {
+        const n = (v.name || '').toLowerCase();
+        const lang = (v.lang || '').toLowerCase();
+        if (!lang.startsWith('en')) return -100;
+        let score = 0;
+        if (lang === 'en-us') score += 15;
+        if (n.includes('natural') || n.includes('neural')) score += 60;
+        if (n.includes('online')) score += 25;
+        if (n.includes('aria') || n.includes('ava') || n.includes('jenny') || n.includes('guy') || n.includes('samantha') || n.includes('allison') || n.includes('google us english')) score += 35;
+        if (n.includes('enhanced') || n.includes('premium') || n.includes('siri')) score += 30;
+        if (n.includes('espeak') || n.includes('compact')) score -= 40;
+        return score;
+      }
+
+      function getBestVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (voices.length === 0) return null;
+        if (selectedVoiceName) {
+          const exact = voices.find(v => v.name === selectedVoiceName);
+          if (exact) return exact;
+        }
+        const sorted = [...voices].sort((a, b) => scoreNaturalVoice(b) - scoreNaturalVoice(a));
+        return sorted[0] || null;
+      }
+
+      function populateVoiceSelect() {
+        const sel = document.getElementById('select-ai-voice');
+        if (!sel || !('speechSynthesis' in window)) return;
+        const voices = (window.speechSynthesis.getVoices() || [])
+          .filter(v => (v.lang || '').toLowerCase().startsWith('en'))
+          .sort((a, b) => scoreNaturalVoice(b) - scoreNaturalVoice(a));
+        sel.innerHTML = '<option value="">Auto (Best Natural Voice)</option>' + voices.map(v =>
+          `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} (${v.lang})</option>`
+        ).join('');
+        if (selectedVoiceName) sel.value = selectedVoiceName;
+      }
+
+      if ('speechSynthesis' in window) {
+        populateVoiceSelect();
+        window.speechSynthesis.onvoiceschanged = populateVoiceSelect;
+      }
+
+      function formatForNaturalSpeech(text) {
+        return text
+          .replace(/™/g, '')
+          .replace(/LanLatch/g, 'Lan Latch')
+          .replace(/[•]+/g, ', ')
+          .replace(/\n+/g, '. ')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+
+      function speakAiText(text, force = false) {
+        if (!aiVoiceOut && !force) return;
         try {
           if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text.replace(/[•\n]+/g, '. '));
-            utter.rate = 1.03;
+            const utter = new SpeechSynthesisUtterance(formatForNaturalSpeech(text));
+            const best = getBestVoice();
+            if (best) utter.voice = best;
+            utter.rate = 0.98;
+            utter.pitch = 1.0;
             window.speechSynthesis.speak(utter);
           }
         } catch (_) {}
       }
+
+      document.getElementById('select-ai-voice').addEventListener('change', (e) => {
+        selectedVoiceName = e.target.value;
+        try { localStorage.setItem('lanlatch_ai_voice', selectedVoiceName); } catch (_) {}
+        showToast(selectedVoiceName ? `Voice set to ${selectedVoiceName}.` : 'Using automatic best natural voice.', 'emerald');
+      });
+
+      document.getElementById('btn-test-voice').addEventListener('click', () => {
+        speakAiText('Hello! I am your LanLatch cybersecurity assistant. Your home network, Plex, and Channels DVR are protected.', true);
+      });
 
       document.getElementById('btn-ai-voice-out').addEventListener('click', () => {
         aiVoiceOut = !aiVoiceOut;
