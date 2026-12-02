@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lanlatch-security.github.io/lanlatch/sitemap.xml

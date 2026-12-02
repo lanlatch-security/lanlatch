@@ -535,6 +535,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Alert only; do not modify OS firewall")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open the web browser")
     parser.add_argument("--sync-blacklist", action="store_true", help="Download fresh community hacker IP feeds into agent/blacklist.txt and exit")
+    parser.add_argument("--no-sync", action="store_true", help="Skip automatic background blacklist sync on startup")
     parser.add_argument("--unblock-all", action="store_true", help="Remove all tracked blocks and exit")
     args = parser.parse_args()
 
@@ -559,6 +560,18 @@ def main():
 
     t = threading.Thread(target=monitor_loop, daemon=True)
     t.start()
+
+    if not args.no_sync:
+        def startup_sync():
+            try:
+                stale = (not blacklist_path.exists()) or (time.time() - blacklist_path.stat().st_mtime > 43200) or (len(engine.blacklist_ips) + len(engine.blacklist_nets) < 20)
+                if stale:
+                    added = sync_community_blacklist(blacklist_path, engine.whitelist)
+                    engine.load_blacklist()
+                    print(f"  Auto-synced live threat feeds (+{added} entries; {len(engine.blacklist_ips) + len(engine.blacklist_nets)} total).")
+            except Exception:
+                pass
+        threading.Thread(target=startup_sync, daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(engine, web_root))
     url = f"http://127.0.0.1:{args.port}"
