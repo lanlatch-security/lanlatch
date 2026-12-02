@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LanLatch™ — Free Open-Source Network Intrusion Detector & Blocker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft { animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base sm:text-lg tracking-tight text-white">LanLatch<sup class="text-[10px] text-emerald-400 font-semibold ml-0.5">™</sup></span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">MIT Free &amp; Open Source</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Intrusion Detection &amp; 1-Click Firewall Blocker</p>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" aria-label="Primary Navigation">
+        <button id="tab-dashboard" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-emerald-500/15 text-emerald-300">
+          Monitor
+        </button>
+        <button id="tab-firewall" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
+          Firewall
+        </button>
+        <button id="tab-setup" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
+          GitHub Setup
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Status Banner -->
+    <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3">
+        <span id="status-dot" class="mt-1 sm:mt-0 w-3 h-3 rounded-full bg-emerald-400 animate-pulse-soft shrink-0"></span>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="status-headline" class="text-sm sm:text-base font-semibold text-white">Interactive Demo Mode Active</h1>
+            <span id="mode-badge" class="text-[11px] px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/25 font-medium">Preview Simulator</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Test intrusion detection and firewall blocking right here, or run the included local agent on Windows, macOS, or Linux.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <!-- Auto-Block Toggle -->
+        <button id="btn-autoblock" type="button" role="switch" aria-checked="false"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800">
+          <span id="autoblock-indicator" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+          <span id="autoblock-label">Auto-Block: OFF</span>
+        </button>
+
+        <!-- Pause / Resume -->
+        <button id="btn-toggle-monitor" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+          <i id="monitor-icon" data-lucide="pause" class="w-3.5 h-3.5"></i>
+          <span id="monitor-label">Pause Feed</span>
+        </button>
+
+        <!-- Import Agent JSON -->
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>Import Log</span>
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </section>
+
+    <!-- VIEW 1: DASHBOARD -->
+    <div id="view-dashboard" class="space-y-6">
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span>Connections / min</span>
+            <i data-lucide="activity" class="w-4 h-4 text-sky-400"></i>
+          </div>
+          <div id="kpi-connections" class="text-2xl sm:text-3xl font-bold text-white mt-2">42</div>
+          <p class="text-[11px] text-slate-400 mt-1">Monitored TCP/UDP sockets</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span>Active Alerts</span>
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <div id="kpi-alerts" class="text-2xl sm:text-3xl font-bold text-amber-400 mt-2">0</div>
+          <p class="text-[11px] text-slate-400 mt-1">Awaiting review or block</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span>Blocked IPs</span>
+            <i data-lucide="shield-ban" class="w-4 h-4 text-rose-400"></i>
+          </div>
+          <div id="kpi-blocked" class="text-2xl sm:text-3xl font-bold text-rose-400 mt-2">0</div>
+          <p class="text-[11px] text-slate-400 mt-1">Active OS firewall rules</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span>Safe Whitelist</span>
+            <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
+          </div>
+          <div id="kpi-whitelist" class="text-2xl sm:text-3xl font-bold text-emerald-400 mt-2">4</div>
+          <p class="text-[11px] text-slate-400 mt-1">Protected from lockouts</p>
+        </div>
+      </section>
+
+      <!-- Simulator Toolbar + Chart -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Live Network Activity &amp; Intrusion Spikes</h2>
+              <p class="text-xs text-slate-400">Normal traffic vs. flagged suspicious packets per interval</p>
+            </div>
+            <button id="btn-export-report" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-700 transition-colors">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export JSON
+            </button>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="trafficChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Threat Simulator Panel -->
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+              <h2 class="text-sm font-semibold text-white">Test Attack Simulator</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Trigger a simulated intrusion to see how LanLatch detects and stops it in real time.</p>
+
+            <div class="mt-4 space-y-2.5">
+              <button id="sim-portscan" type="button" class="w-full text-left p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-500/40 transition-all group">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-amber-300">Simulate Port Scan</span>
+                  <span class="text-[11px] font-mono-code text-slate-400 group-hover:text-amber-300">12+ ports</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">External scanner probing SSH, SMB, RDP, and HTTP ports.</p>
+              </button>
+
+              <button id="sim-bruteforce" type="button" class="w-full text-left p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-rose-500/40 transition-all group">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-rose-300">Simulate SSH / RDP Brute Force</span>
+                  <span class="text-[11px] font-mono-code text-slate-400 group-hover:text-rose-300">Port 22 / 3389</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Rapid repeated login connection flood from a bot IP.</p>
+              </button>
+
+              <button id="sim-exfil" type="button" class="w-full text-left p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-purple-500/40 transition-all group">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-purple-300">Simulate Suspicious Outbound</span>
+                  <span class="text-[11px] font-mono-code text-slate-400 group-hover:text-purple-300">Port 4444</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Unexpected reverse-shell connection to a flagged C2 port.</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] text-slate-400">
+            <span class="font-semibold text-slate-200">Tip:</span> Turn <span class="text-emerald-300 font-medium">Auto-Block ON</span> above to watch simulated threats get blocked automatically.
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Intrusion Alerts Table -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Intrusion Alerts</h2>
+            <p class="text-xs text-slate-400">Click <span class="text-rose-300 font-medium">Block IP</span> to immediately stop traffic from an attacker</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filter-severity" aria-label="Filter alerts by severity" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500">
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+            </select>
+            <button id="btn-clear-dismissed" type="button" class="text-xs text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition-colors">
+              Clear Alerts
+            </button>
+          </div>
+        </div>
+
+        <div id="alerts-container" class="divide-y divide-slate-800/80">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: FIREWALL & RULES -->
+    <div id="view-firewall" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Blocked IPs -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col">
+          <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Blocked IPs (Firewall Rules)</h2>
+              <p class="text-xs text-slate-400">IPs currently dropped by LanLatch firewall rules</p>
+            </div>
+            <button id="btn-unblock-all" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors">
+              Unblock All
+            </button>
+          </div>
+          <div id="blocked-list" class="divide-y divide-slate-800/80 flex-1">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- Safe Whitelist + Sensitivity -->
+        <div class="space-y-6">
+          <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
+            <div class="flex items-center gap-2 mb-1">
+              <i data-lucide="shield-plus" class="w-4 h-4 text-emerald-400"></i>
+              <h2 class="text-sm font-semibold text-white">Safe Whitelist (Anti-Lockout Guard)</h2>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">LanLatch will never block these IPs, even in Auto-Block mode.</p>
+
+            <form id="form-whitelist" class="flex gap-2 mb-4">
+              <input id="input-whitelist-ip" type="text" placeholder="e.g. 192.168.1.50"
+                class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+                Add IP
+              </button>
+            </form>
+
+            <div id="whitelist-container" class="space-y-2">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+
+          <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Detection Sensitivity</h2>
+              <p class="text-xs text-slate-400">Adjust thresholds for triggering intrusion alerts</p>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-medium">Port Scan Threshold (unique ports / 30s)</span>
+                <span id="val-portscan" class="font-mono-code text-emerald-400 font-semibold">8 ports</span>
+              </div>
+              <input id="slider-portscan" type="range" min="3" max="25" value="8" class="w-full accent-emerald-500 cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-medium">Connection Flood Threshold (hits / 30s)</span>
+                <span id="val-flood" class="font-mono-code text-emerald-400 font-semibold">20 hits</span>
+              </div>
+              <input id="slider-flood" type="range" min="5" max="60" value="20" class="w-full accent-emerald-500 cursor-pointer" />
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: GITHUB PAGES & COMPUTER SETUP -->
+    <div id="view-setup" class="hidden space-y-6">
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6">
+        <div class="max-w-3xl">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+            <i data-lucide="globe" class="w-3.5 h-3.5"></i> Free GitHub Pages Website + Local Agent
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-3">How Anyone Can Use LanLatch on Their Computer</h2>
+          <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+            Web browsers protect your computer by preventing websites from directly touching your system firewall. LanLatch solves this cleanly: your free GitHub Pages website gives anyone a simple landing page and live dashboard, while a tiny zero-dependency Python agent runs on their computer to monitor connections and apply real OS firewall blocks.
+          </p>
+        </div>
+
+        <!-- 3-Step GitHub Publish -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold text-xs flex items-center justify-center mb-3">1</div>
+            <h3 class="text-sm font-semibold text-white">Create a Free GitHub Repo</h3>
+            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Go to github.com, create a public repository named <code class="font-mono-code text-emerald-300">lanlatch</code>, and upload the files from the downloaded ZIP package.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold text-xs flex items-center justify-center mb-3">2</div>
+            <h3 class="text-sm font-semibold text-white">Enable GitHub Pages</h3>
+            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Open <span class="text-slate-200 font-medium">Settings &rarr; Pages</span>, choose Branch <code class="font-mono-code text-emerald-300">main</code> and folder <code class="font-mono-code text-emerald-300">/ (root)</code>, then click Save. Your free site goes live in ~60 seconds.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold text-xs flex items-center justify-center mb-3">3</div>
+            <h3 class="text-sm font-semibold text-white">Run 1-Click Local Agent</h3>
+            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Visitors download your repo ZIP and double-click <code class="font-mono-code text-emerald-300">start_windows.bat</code> or run <code class="font-mono-code text-emerald-300">start_mac_linux.sh</code> to protect their computer.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- OS Quick-Start Tabs -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-semibold text-white">Run on Any Computer (Zero Pip Installs)</h3>
+            <p class="text-xs text-slate-400">Uses only Python 3 built-in libraries and your computer's native firewall.</p>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button data-os="windows" type="button" class="os-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300">Windows</button>
+            <button data-os="macos" type="button" class="os-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">macOS</button>
+            <button data-os="linux" type="button" class="os-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">Linux</button>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="os-firewall-note" class="text-xs font-medium text-emerald-300">Firewall Engine: Windows Defender Firewall (netsh advfirewall)</span>
+            <button id="btn-copy-cmd" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copy Command
+            </button>
+          </div>
+          <pre id="os-cmd-block" class="text-xs font-mono-code text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- In-Page Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center gap-2.5 text-rose-400 mb-2">
+        <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+        <h3 class="text-base font-semibold text-white">Unblock All IPs?</h3>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        This will remove all active LanLatch firewall block rules and allow traffic from previously blocked IPs again.
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="modal-cancel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">Cancel</button>
+        <button id="modal-confirm" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">Yes, Unblock All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    (() => {
+      // --- Application State ---
+      const state = {
+        activeTab: 'dashboard',
+        activeOS: 'windows',
+        monitoring: true,
+        autoBlock: false,
+        severityFilter: 'all',
+        portScanThreshold: 8,
+        floodThreshold: 20,
+        connectionsPerMin: 42,
+        nextAlertId: 4,
+        whitelist: [
+          { ip: '127.0.0.1', label: 'Localhost Loopback', locked: true },
+          { ip: '192.168.1.1', label: 'Home Router / Gateway', locked: true },
+          { ip: '1.1.1.1', label: 'Cloudflare DNS', locked: false },
+          { ip: '8.8.8.8', label: 'Google DNS', locked: false }
+        ],
+        alerts: [
+          {
+            id: 1,
+            ip: '185.220.101.47',
+            type: 'Port Scan Detected',
+            severity: 'high',
+            ports: '22, 23, 80, 443, 445, 3389 (+9 more)',
+            hits: 15,
+            time: '2 min ago',
+            status: 'active'
+          },
+          {
+            id: 2,
+            ip: '45.155.205.93',
+            type: 'SSH Brute-Force Spike',
+            severity: 'critical',
+            ports: '22',
+            hits: 34,
+            time: '5 min ago',
+            status: 'active'
+          }
+        ],
+        blocked: [
+          {
+            ip: '194.26.135.11',
+            reason: 'RDP Brute-Force Flood (Port 3389)',
+            blockedAt: '14 min ago',
+            ruleName: 'LanLatch_Block_194_26_135_11'
+          }
+        ],
+        chartLabels: ['-50s', '-45s', '-40s', '-35s', '-30s', '-25s', '-20s', '-15s', '-10s', '-5s', 'Now'],
+        normalSeries: [32, 38, 35, 41, 39, 44, 37, 40, 43, 39, 42],
+        threatSeries: [0, 0, 2, 0, 1, 0, 5, 2, 0, 1, 0]
+      };
+
+      const osCommands = {
+        windows: {
+          note: 'Firewall Engine: Windows Defender Firewall (netsh advfirewall)',
+          cmd: `# 1. Unzip lanlatch-github-repo.zip\n# 2. Right-click start_windows.bat -> "Run as Administrator"\n# Or run directly in PowerShell (Admin):\npython agent\\lanlatch_agent.py --port 8765\n\n# Safe test mode (alerts only, no firewall changes):\npython agent\\lanlatch_agent.py --dry-run`
+        },
+        macos: {
+          note: 'Firewall Engine: macOS Packet Filter (pfctl anchor table)',
+          cmd: `# 1. Unzip lanlatch-github-repo.zip and open Terminal in the folder\nchmod +x start_mac_linux.sh\nsudo ./start_mac_linux.sh\n\n# Safe test mode (alerts only, no firewall changes):\npython3 agent/lanlatch_agent.py --dry-run`
+        },
+        linux: {
+          note: 'Firewall Engine: UFW or iptables (auto-detected)',
+          cmd: `# 1. Unzip lanlatch-github-repo.zip and open Terminal in the folder\nchmod +x start_mac_linux.sh\nsudo ./start_mac_linux.sh\n\n# Emergency rollback (unblock all LanLatch rules):\nsudo python3 agent/lanlatch_agent.py --unblock-all`
+        }
+      };
+
+      // --- Chart Initialization ---
+      let trafficChart = null;
+      function initChart() {
+        const ctx = document.getElementById('trafficChart').getContext('2d');
+        trafficChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: state.chartLabels,
+            datasets: [
+              {
+                label: 'Normal Connections',
+                data: state.normalSeries,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 2
+              },
+              {
+                label: 'Suspicious / Intrusion Hits',
+                data: state.threatSeries,
+                borderColor: '#fb7185',
+                backgroundColor: 'rgba(251, 113, 133, 0.18)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 250 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                labels: { color: '#cbd5e1', font: { size: 11, family: 'Inter' }, boxWidth: 12 }
+              }
+            },
+            scales: {
+              x: {
+                ticks: { color: '#94a3b8', font: { size: 10 } },
+                grid: { color: 'rgba(148, 163, 184, 0.08)' }
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94a3b8', font: { size: 10 } },
+                grid: { color: 'rgba(148, 163, 184, 0.08)' }
+              }
+            }
+          }
+        });
+      }
+
+      // --- Toast Helper ---
+      let toastTimer = null;
+      function showToast(message, tone = 'emerald') {
+        const toast = document.getElementById('toast');
+        const msg = document.getElementById('toast-msg');
+        const dot = document.getElementById('toast-dot');
+        msg.textContent = message;
+        dot.className = 'w-2 h-2 rounded-full ' + (
+          tone === 'rose' ? 'bg-rose-400' : tone === 'amber' ? 'bg-amber-400' : 'bg-emerald-400'
+        );
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      // --- IP Helpers ---
+      function isWhitelisted(ip) {
+        return state.whitelist.some(w => w.ip === ip);
+      }
+      function isBlocked(ip) {
+        return state.blocked.some(b => b.ip === ip);
+      }
+      function isValidIPv4(ip) {
+        return /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(n => Number(n) >= 0 && Number(n) <= 255);
+      }
+
+      function blockIP(ip, reason) {
+        if (isWhitelisted(ip)) {
+          showToast(`Blocked prevented: ${ip} is on the Safe Whitelist.`, 'amber');
+          return false;
+        }
+        if (!isBlocked(ip)) {
+          state.blocked.unshift({
+            ip,
+            reason,
+            blockedAt: 'Just now',
+            ruleName: 'LanLatch_Block_' + ip.replace(/\./g, '_')
+          });
+        }
+        state.alerts = state.alerts.filter(a => a.ip !== ip);
+        showToast(`Firewall rule added — ${ip} is now blocked.`, 'rose');
+        renderAll();
+        return true;
+      }
+
+      function addWhitelistIP(ip, label = 'User Trusted IP') {
+        const clean = ip.trim();
+        if (!isValidIPv4(clean)) {
+          showToast('Enter a valid IPv4 address (e.g. 192.168.1.50).', 'amber');
+          return;
+        }
+        if (isWhitelisted(clean)) {
+          showToast(`${clean} is already whitelisted.`, 'amber');
+          return;
+        }
+        state.whitelist.push({ ip: clean, label, locked: false });
+        state.alerts = state.alerts.filter(a => a.ip !== clean);
+        state.blocked = state.blocked.filter(b => b.ip !== clean);
+        showToast(`Added ${clean} to Safe Whitelist.`, 'emerald');
+        renderAll();
+      }
+
+      function triggerSimulation(kind) {
+        const randOctet = () => Math.floor(Math.random() * 200) + 20;
+        const ip = `${randOctet()}.${randOctet()}.${randOctet()}.${randOctet()}`;
+        let alertObj;
+
+        if (kind === 'portscan') {
+          const hits = Math.max(state.portScanThreshold + 4, 12);
+          alertObj = {
+            id: state.nextAlertId++,
+            ip,
+            type: 'Port Scan Detected',
+            severity: 'high',
+            ports: `21, 22, 23, 80, 445, 3389 (+${hits - 6} more)`,
+            hits,
+            time: 'Just now',
+            status: 'active'
+          };
+          pushChartPoint(state.connectionsPerMin + 14, hits);
+        } else if (kind === 'bruteforce') {
+          const hits = Math.max(state.floodThreshold + 12, 32);
+          alertObj = {
+            id: state.nextAlertId++,
+            ip,
+            type: 'SSH / RDP Brute-Force Flood',
+            severity: 'critical',
+            ports: '22, 3389',
+            hits,
+            time: 'Just now',
+            status: 'active'
+          };
+          pushChartPoint(state.connectionsPerMin + 28, hits);
+        } else {
+          alertObj = {
+            id: state.nextAlertId++,
+            ip,
+            type: 'Suspicious Outbound C2 Connection',
+            severity: 'critical',
+            ports: '4444 (Metasploit / Shell)',
+            hits: 9,
+            time: 'Just now',
+            status: 'active'
+          };
+          pushChartPoint(state.connectionsPerMin + 8, 14);
+        }
+
+        if (state.autoBlock) {
+          blockIP(alertObj.ip, `${alertObj.type} (Auto-Blocked)`);
+        } else {
+          state.alerts.unshift(alertObj);
+          showToast(`Intrusion detected from ${alertObj.ip}!`, 'amber');
+          renderAll();
+        }
+      }
+
+      function pushChartPoint(normalVal, threatVal) {
+        state.connectionsPerMin = normalVal;
+        state.normalSeries.push(normalVal);
+        state.threatSeries.push(threatVal);
+        if (state.normalSeries.length > 11) {
+          state.normalSeries.shift();
+          state.threatSeries.shift();
+        }
+        if (trafficChart) trafficChart.update();
+      }
+
+      // --- Render Functions ---
+      function renderKPIs() {
+        document.getElementById('kpi-connections').textContent = state.connectionsPerMin;
+        document.getElementById('kpi-alerts').textContent = state.alerts.length;
+        document.getElementById('kpi-blocked').textContent = state.blocked.length;
+        document.getElementById('kpi-whitelist').textContent = state.whitelist.length;
+      }
+
+      function renderAlerts() {
+        const container = document.getElementById('alerts-container');
+        const filtered = state.severityFilter === 'all'
+          ? state.alerts
+          : state.alerts.filter(a => a.severity === state.severityFilter);
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="p-8 text-center">
+              <div class="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-2.5">
+                <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+              </div>
+              <p class="text-sm font-medium text-slate-200">No active intrusion alerts</p>
+              <p class="text-xs text-slate-400 mt-1">Your network looks clean. Try clicking a simulator button above to test detection.</p>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = filtered.map(alert => {
+          const badgeClass = alert.severity === 'critical'
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+            : alert.severity === 'high'
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+
+          return `
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/35 transition-colors">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${badgeClass}">${alert.severity}</span>
+                  <span class="font-mono-code text-sm font-semibold text-white">${alert.ip}</span>
+                  <span class="text-xs text-slate-300 font-medium">${alert.type}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                  <span>Ports: <span class="font-mono-code text-slate-300">${alert.ports}</span></span>
+                  <span>Hits: <span class="text-slate-200 font-medium">${alert.hits}</span></span>
+                  <span>Detected: ${alert.time}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button data-action="block" data-id="${alert.id}" type="button"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">
+                  Block IP
+                </button>
+                <button data-action="trust" data-id="${alert.id}" type="button"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors">
+                  Trust
+                </button>
+                <button data-action="dismiss" data-id="${alert.id}" type="button"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 transition-colors">
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+      }
+
+      function renderBlocked() {
+        const container = document.getElementById('blocked-list');
+        if (state.blocked.length === 0) {
+          container.innerHTML = `
+            <div class="p-8 text-center text-xs text-slate-400">
+              No IPs are currently blocked. Blocked attackers will appear here with 1-click unblock.
+            </div>
+          `;
+          return;
+        }
+        container.innerHTML = state.blocked.map(item => `
+          <div class="p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono-code text-sm font-semibold text-rose-300">${item.ip}</span>
+                <span class="text-[11px] text-slate-500">${item.blockedAt}</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5 truncate">${item.reason}</p>
+              <p class="text-[11px] font-mono-code text-slate-500 mt-0.5 truncate">Rule: ${item.ruleName}</p>
+            </div>
+            <button data-unblock-ip="${item.ip}" type="button"
+              class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+              Unblock
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function renderWhitelist() {
+        const container = document.getElementById('whitelist-container');
+        container.innerHTML = state.whitelist.map(item => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="${item.locked ? 'lock' : 'shield-check'}" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+              <span class="font-mono-code text-xs text-slate-100">${item.ip}</span>
+              <span class="text-[11px] text-slate-400 truncate">${item.label}</span>
+            </div>
+            ${item.locked
+              ? '<span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Protected</span>'
+              : `<button data-remove-wl="${item.ip}" type="button" class="text-xs text-slate-400 hover:text-rose-400 transition-colors">Remove</button>`
+            }
+          </div>
+        `).join('');
+        lucide.createIcons();
+      }
+
+      function renderOSCommand() {
+        const info = osCommands[state.activeOS];
+        document.getElementById('os-firewall-note').textContent = info.note;
+        document.getElementById('os-cmd-block').textContent = info.cmd;
+        document.querySelectorAll('.os-tab').forEach(btn => {
+          const active = btn.dataset.os === state.activeOS;
+          btn.className = 'os-tab px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ' + (
+            active ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-400 hover:text-slate-200'
+          );
+        });
+      }
+
+      function renderTabs() {
+        ['dashboard', 'firewall', 'setup'].forEach(tab => {
+          document.getElementById(`view-${tab}`).classList.toggle('hidden', state.activeTab !== tab);
+          const btn = document.getElementById(`tab-${tab}`);
+          btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ' + (
+            state.activeTab === tab ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-400 hover:text-slate-200'
+          );
+        });
+      }
+
+      function renderAll() {
+        renderKPIs();
+        renderAlerts();
+        renderBlocked();
+        renderWhitelist();
+        renderOSCommand();
+        renderTabs();
+      }
+
+      // --- Event Listeners ---
+      document.getElementById('tab-dashboard').addEventListener('click', () => { state.activeTab = 'dashboard'; renderTabs(); });
+      document.getElementById('tab-firewall').addEventListener('click', () => { state.activeTab = 'firewall'; renderTabs(); });
+      document.getElementById('tab-setup').addEventListener('click', () => { state.activeTab = 'setup'; renderTabs(); });
+
+      document.getElementById('btn-autoblock').addEventListener('click', () => {
+        state.autoBlock = !state.autoBlock;
+        const btn = document.getElementById('btn-autoblock');
+        const dot = document.getElementById('autoblock-indicator');
+        const label = document.getElementById('autoblock-label');
+        btn.setAttribute('aria-checked', String(state.autoBlock));
+        if (state.autoBlock) {
+          btn.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          label.textContent = 'Auto-Block: ON';
+          showToast('Auto-Block enabled. Threats will be blocked automatically.', 'emerald');
+        } else {
+          btn.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          label.textContent = 'Auto-Block: OFF';
+          showToast('Auto-Block disabled. Alerts require manual review.', 'amber');
+        }
+      });
+
+      document.getElementById('btn-toggle-monitor').addEventListener('click', () => {
+        state.monitoring = !state.monitoring;
+        const label = document.getElementById('monitor-label');
+        const dot = document.getElementById('status-dot');
+        if (state.monitoring) {
+          label.textContent = 'Pause Feed';
+          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-emerald-400 animate-pulse-soft shrink-0';
+          startFeedInterval();
+          showToast('Monitoring resumed.', 'emerald');
+        } else {
+          label.textContent = 'Resume Feed';
+          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-amber-400 shrink-0';
+          if (feedInterval) clearInterval(feedInterval);
+          showToast('Monitoring paused.', 'amber');
+        }
+      });
+
+      document.getElementById('sim-portscan').addEventListener('click', () => triggerSimulation('portscan'));
+      document.getElementById('sim-bruteforce').addEventListener('click', () => triggerSimulation('bruteforce'));
+      document.getElementById('sim-exfil').addEventListener('click', () => triggerSimulation('exfil'));
+
+      document.getElementById('filter-severity').addEventListener('change', (e) => {
+        state.severityFilter = e.target.value;
+        renderAlerts();
+      });
+
+      document.getElementById('btn-clear-dismissed').addEventListener('click', () => {
+        state.alerts = [];
+        showToast('Cleared all active alerts.', 'emerald');
+        renderAll();
+      });
+
+      document.getElementById('alerts-container').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        const alert = state.alerts.find(a => a.id === id);
+        if (!alert) return;
+        if (btn.dataset.action === 'block') {
+          blockIP(alert.ip, `${alert.type} (Ports: ${alert.ports})`);
+        } else if (btn.dataset.action === 'trust') {
+          addWhitelistIP(alert.ip, 'Trusted from Alert');
+        } else if (btn.dataset.action === 'dismiss') {
+          state.alerts = state.alerts.filter(a => a.id !== id);
+          showToast(`Dismissed alert for ${alert.ip}.`, 'emerald');
+          renderAll();
+        }
+      });
+
+      document.getElementById('blocked-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-unblock-ip]');
+        if (!btn) return;
+        const ip = btn.dataset.unblockIp;
+        state.blocked = state.blocked.filter(b => b.ip !== ip);
+        showToast(`Unblocked ${ip} and removed firewall rule.`, 'emerald');
+        renderAll();
+      });
+
+      document.getElementById('btn-unblock-all').addEventListener('click', () => {
+        if (state.blocked.length === 0) {
+          showToast('No blocked IPs to remove.', 'amber');
+          return;
+        }
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('modal-cancel').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+      });
+
+      document.getElementById('modal-confirm').addEventListener('click', () => {
+        state.blocked = [];
+        document.getElementById('confirm-modal').classList.add('hidden');
+        showToast('All LanLatch firewall blocks have been rolled back.', 'emerald');
+        renderAll();
+      });
+
+      document.getElementById('form-whitelist').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-whitelist-ip');
+        addWhitelistIP(input.value);
+        input.value = '';
+      });
+
+      document.getElementById('whitelist-container').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-remove-wl]');
+        if (!btn) return;
+        const ip = btn.dataset.removeWl;
+        state.whitelist = state.whitelist.filter(w => w.ip !== ip);
+        showToast(`Removed ${ip} from Safe Whitelist.`, 'amber');
+        renderAll();
+      });
+
+      document.getElementById('slider-portscan').addEventListener('input', (e) => {
+        state.portScanThreshold = Number(e.target.value);
+        document.getElementById('val-portscan').textContent = `${state.portScanThreshold} ports`;
+      });
+
+      document.getElementById('slider-flood').addEventListener('input', (e) => {
+        state.floodThreshold = Number(e.target.value);
+        document.getElementById('val-flood').textContent = `${state.floodThreshold} hits`;
+      });
+
+      document.querySelectorAll('.os-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeOS = btn.dataset.os;
+          renderOSCommand();
+        });
+      });
+
+      document.getElementById('btn-copy-cmd').addEventListener('click', () => {
+        const text = osCommands[state.activeOS].cmd;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Commands copied to clipboard!', 'emerald')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Commands copied to clipboard!', 'emerald'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      // Export & Import JSON logs
+      document.getElementById('btn-export-report').addEventListener('click', () => {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          autoBlock: state.autoBlock,
+          alerts: state.alerts,
+          blocked: state.blocked,
+          whitelist: state.whitelist
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'lanlatch_log.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported lanlatch_log.json', 'emerald');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (Array.isArray(data.alerts)) state.alerts = data.alerts;
+            if (Array.isArray(data.blocked)) state.blocked = data.blocked;
+            if (Array.isArray(data.whitelist)) state.whitelist = data.whitelist;
+            showToast(`Loaded ${file.name} into dashboard.`, 'emerald');
+            renderAll();
+          } catch (_) {
+            showToast('Invalid JSON file. Expected a LanLatch log export.', 'rose');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Live ambient traffic tick
+      let feedInterval = null;
+      function startFeedInterval() {
+        if (feedInterval) clearInterval(feedInterval);
+        feedInterval = setInterval(() => {
+          if (!state.monitoring) return;
+          const nextNormal = Math.max(18, Math.min(68, state.connectionsPerMin + Math.floor(Math.random() * 9) - 4));
+          const ambientThreat = Math.random() < 0.2 ? Math.floor(Math.random() * 3) + 1 : 0;
+          pushChartPoint(nextNormal, ambientThreat);
+          document.getElementById('kpi-connections').textContent = state.connectionsPerMin;
+        }, 3000);
+      }
+
+      // Initialize
+      initChart();
+      renderAll();
+      startFeedInterval();
+      lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
