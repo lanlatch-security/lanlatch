@@ -33,6 +33,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SENSITIVE_PORTS = {21, 22, 23, 25, 135, 139, 445, 1433, 3306, 3389, 4444, 5900}
+EVERYDAY_SAFE_PORTS = {53, 80, 123, 443}
+PLEX_SAFE_PORTS = {1900, 5353, 8324, 32400, 32410, 32412, 32413, 32414, 32469}
+CHANNELS_DVR_SAFE_PORTS = {5004, 5353, 8089, 65001}
+DEFAULT_ALLOWED_PORTS = EVERYDAY_SAFE_PORTS | PLEX_SAFE_PORTS | CHANNELS_DVR_SAFE_PORTS
 RISKY_EXPOSED_PORTS = {
     21: ("FTP (Unencrypted)", "Disable FTP or switch to SFTP."),
     23: ("Telnet (Unencrypted)", "Disable Telnet immediately; use SSH instead."),
@@ -276,6 +280,8 @@ class LanLatchEngine:
         self.port_scan_threshold = port_scan_threshold
         self.flood_threshold = flood_threshold
         self.whitelist = get_local_ips()
+        self.allow_private_lan = True  # Never block home LAN devices (TVs, phones, Plex/Channels clients)
+        self.allowed_ports = set(DEFAULT_ALLOWED_PORTS)
         self.blacklist_ips = set()
         self.blacklist_nets = []
         self.alerts = []
@@ -306,6 +312,18 @@ class LanLatchEngine:
         with self.lock:
             self.blacklist_ips = ips
             self.blacklist_nets = nets
+
+    def is_trusted_ip(self, ip: str) -> bool:
+        if ip in self.whitelist:
+            return True
+        if self.allow_private_lan:
+            try:
+                addr = ipaddress.ip_address(ip)
+                if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast:
+                    return True
+            except ValueError:
+                pass
+        return False
 
     def is_blacklisted(self, ip: str) -> bool:
         if ip in self.blacklist_ips:
@@ -489,7 +507,9 @@ class LanLatchEngine:
         with self.lock:
             self.connections_count = len(conns)
             for remote_ip, local_port, proc_name in conns:
-                if remote_ip in self.whitelist or remote_ip in self.blocked:
+                if self.is_trusted_ip(remote_ip) or remote_ip in self.blocked:
+                    continue
+                if local_port in self.allowed_ports:
                     continue
                 if self.is_blacklisted(remote_ip):
                     self._record_threat(
@@ -586,8 +606,8 @@ class LanLatchEngine:
 
     def block_ip(self, ip: str, reason: str = "Manual Block") -> tuple[bool, str]:
         with self.lock:
-            if ip in self.whitelist:
-                return False, f"{ip} is protected on the Safe Whitelist"
+            if self.is_trusted_ip(ip):
+                return False, f"{ip} is protected (Safe Whitelist / Home LAN)"
             ok, msg = self.firewall.block_ip(ip)
             if ok:
                 self.blocked[ip] = self._make_block_record(ip, reason, msg)
@@ -622,6 +642,8 @@ class LanLatchEngine:
                 "floodThreshold": self.flood_threshold,
                 "alerts": list(self.alerts),
                 "blocked": list(self.blocked.values()),
+                "allowPrivateLan": self.allow_private_lan,
+                "allowedPorts": sorted(self.allowed_ports),
                 "whitelist": sorted(self.whitelist)
             }
 

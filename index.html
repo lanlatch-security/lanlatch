@@ -370,6 +370,50 @@
 
         <!-- Safe Whitelist + Sensitivity -->
         <div class="space-y-6">
+          <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="tv" class="w-4 h-4 text-sky-400"></i>
+              <h2 class="text-sm font-semibold text-white">Allowed Apps &amp; Everyday Traffic (Never Blocked)</h2>
+            </div>
+            <p class="text-xs text-slate-400">Keeps normal browsing, home Wi-Fi devices, Plex Media Server, and Channels DVR running smoothly.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                <div>
+                  <span class="font-semibold text-slate-100 block">Home LAN Devices</span>
+                  <span class="text-[11px] font-mono-code text-slate-400">192.168.x.x / 10.x.x.x</span>
+                </div>
+                <input id="chk-allow-lan" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                <div>
+                  <span class="font-semibold text-slate-100 block">Everyday Web &amp; DNS</span>
+                  <span class="text-[11px] font-mono-code text-slate-400">Ports 80, 443, 53, 123</span>
+                </div>
+                <input id="chk-allow-web" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                <div>
+                  <span class="font-semibold text-amber-300 block">Plex Media Server</span>
+                  <span class="text-[11px] font-mono-code text-slate-400">32400, 32469, 1900, 5353</span>
+                </div>
+                <input id="chk-allow-plex" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                <div>
+                  <span class="font-semibold text-sky-300 block">Channels DVR</span>
+                  <span class="text-[11px] font-mono-code text-slate-400">8089, 5004, 65001, 5353</span>
+                </div>
+                <input id="chk-allow-channels" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+              </label>
+            </div>
+            <form id="form-custom-port" class="flex gap-2 pt-1">
+              <input id="input-custom-port" type="number" min="1" max="65535" placeholder="Allow extra port (e.g. 8096)"
+                class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono-code text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500" />
+              <button type="submit" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Allow Port</button>
+            </form>
+            <div id="custom-ports-list" class="flex flex-wrap gap-1.5"></div>
+          </section>
+
           <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
             <div class="flex items-center gap-2 mb-1">
               <i data-lucide="shield-plus" class="w-4 h-4 text-emerald-400"></i>
@@ -729,6 +773,11 @@
         banHours: 24,
         honeypotEnabled: true,
         honeypotCatches: 0,
+        allowPrivateLan: true,
+        allowWeb: true,
+        allowPlex: true,
+        allowChannelsDvr: true,
+        customAllowedPorts: [],
         tracedByIp: {},
         auditFindings: [
           { port: 445, service: 'SMB File Sharing', exposure: '0.0.0.0 (All Interfaces)', risk: 'high', recommendation: 'Restrict SMB port 445 to private LAN or disable if unused.' },
@@ -974,8 +1023,11 @@
       }
 
       // --- IP Helpers ---
+      function isPrivateLanIp(ip) {
+        return ip.startsWith('192.168.') || ip.startsWith('10.') || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
+      }
       function isWhitelisted(ip) {
-        return state.whitelist.some(w => w.ip === ip);
+        return state.whitelist.some(w => w.ip === ip) || (state.allowPrivateLan && isPrivateLanIp(ip));
       }
       function isBlocked(ip) {
         return state.blocked.some(b => b.ip === ip);
@@ -1367,7 +1419,19 @@
         if (prevVal && ips.includes(prevVal)) sel.value = prevVal;
       }
 
+      function renderCustomPorts() {
+        const el = document.getElementById('custom-ports-list');
+        if (!el) return;
+        el.innerHTML = state.customAllowedPorts.map(p => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono-code text-sky-300">
+            Port ${p}
+            <button data-remove-port="${p}" type="button" class="text-slate-400 hover:text-rose-400">&times;</button>
+          </span>
+        `).join('');
+      }
+
       function renderAll() {
+        renderCustomPorts();
         renderKPIs();
         renderAlerts();
         renderBlacklist();
@@ -1904,6 +1968,46 @@
         document.getElementById('confirm-modal').classList.add('hidden');
         showToast('All LanLatch firewall blocks have been rolled back.', 'emerald');
         renderAll();
+      });
+
+      document.getElementById('chk-allow-lan').addEventListener('change', (e) => {
+        state.allowPrivateLan = e.target.checked;
+        showToast(state.allowPrivateLan ? 'Home LAN devices protected from blocking.' : 'Home LAN auto-protection disabled.', 'emerald');
+      });
+      document.getElementById('chk-allow-web').addEventListener('change', (e) => {
+        state.allowWeb = e.target.checked;
+        showToast(state.allowWeb ? 'Everyday web & DNS ports allowed.' : 'Everyday web port exemption disabled.', 'emerald');
+      });
+      document.getElementById('chk-allow-plex').addEventListener('change', (e) => {
+        state.allowPlex = e.target.checked;
+        showToast(state.allowPlex ? 'Plex Media Server ports (32400, 32469, 1900, 5353) allowed.' : 'Plex exemption disabled.', 'emerald');
+      });
+      document.getElementById('chk-allow-channels').addEventListener('change', (e) => {
+        state.allowChannelsDvr = e.target.checked;
+        showToast(state.allowChannelsDvr ? 'Channels DVR ports (8089, 5004, 65001, 5353) allowed.' : 'Channels DVR exemption disabled.', 'emerald');
+      });
+      document.getElementById('form-custom-port').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-custom-port');
+        const p = Number(input.value);
+        if (!Number.isInteger(p) || p < 1 || p > 65535) {
+          showToast('Enter a valid port number (1–65535).', 'amber');
+          return;
+        }
+        if (!state.customAllowedPorts.includes(p)) {
+          state.customAllowedPorts.push(p);
+          renderCustomPorts();
+          showToast(`Port ${p} added to Allowed Ports.`, 'emerald');
+        }
+        input.value = '';
+      });
+      document.getElementById('custom-ports-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-remove-port]');
+        if (!btn) return;
+        const p = Number(btn.dataset.removePort);
+        state.customAllowedPorts = state.customAllowedPorts.filter(x => x !== p);
+        renderCustomPorts();
+        showToast(`Removed Port ${p} from Allowed Ports.`, 'amber');
       });
 
       document.getElementById('form-whitelist').addEventListener('submit', (e) => {
