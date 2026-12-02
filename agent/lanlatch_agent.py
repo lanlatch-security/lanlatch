@@ -11,7 +11,7 @@ Includes:
       * Local Open-Port Exposure Self-Audit (/api/audit)
       * Automated ISP Abuse Report Generator (/api/abuse-report)
   - Native OS firewall blocking (Windows netsh, macOS pfctl, Linux ufw/iptables)
-License: MIT
+Copyright (c) 2026 Jose Santiago. All Rights Reserved. Use Only — Selling, Modifying, or Redistributing Prohibited. See LICENSE.
 """
 
 import argparse
@@ -511,7 +511,7 @@ class LanLatchEngine:
             f"Targeted Ports:  {ports}\n"
             f"Observed Hits:   {hits}\n"
             f"Action Taken:    Blocked locally via native OS firewall\n"
-            f"Reporter Host:   {platform.system()} (LanLatch Open-Source Intrusion Blocker)\n"
+            f"Reporter Host:   {platform.system()} (LanLatch™ Intrusion Blocker)\n"
             f"\nNotes for ISP Abuse Team:\n"
             f"The above IP address performed unauthorized scanning or connection attempts\n"
             f"against this host. Please investigate or mitigate abusive traffic from this host.\n"

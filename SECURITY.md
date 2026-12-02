@@ -2,7 +2,7 @@
 
 ## Transparency & Permissions
 
-LanLatch™ is 100% open source under the MIT License and contains **zero telemetry, ads, or background tracking**.
+LanLatch™ is free to use (Copyright © 2026 Jose Santiago — All Rights Reserved) and contains **zero telemetry, ads, or background tracking**.
 
 - **Why Administrator / `sudo` is requested:** Modifying your computer's native firewall (`netsh advfirewall` on Windows, `pfctl` on macOS, `ufw`/`iptables` on Linux) requires elevated OS permissions.
 - **Safe test mode:** You can run `lanlatch_agent.py --dry-run` without elevated permissions to inspect alerts without making any firewall changes.

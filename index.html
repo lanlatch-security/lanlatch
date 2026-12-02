@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LanLatch™ — Free Open-Source Network Intrusion Detector & Blocker</title>
-  <meta name="description" content="LanLatch is a free, open-source network intrusion detector and 1-click firewall blocker for Windows, macOS, and Linux with live attacker blacklists, pop-up alerts, and timed auto-unblock." />
+  <title>LanLatch™ — Free Network Intrusion Detector & Blocker</title>
+  <meta name="description" content="LanLatch is a free-to-use network intrusion detector and 1-click firewall blocker for Windows, macOS, and Linux with live attacker blacklists, pop-up alerts, and timed auto-unblock." />
   <meta name="keywords" content="LanLatch, free network intrusion detector, open source firewall blocker, port scan detector, IP blacklist blocker, Windows macOS Linux network security" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://lanlatch-security.github.io/lanlatch/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="LanLatch™ — Free Open-Source Network Intrusion Detector & Blocker" />
-  <meta property="og:description" content="Spot port scans, brute-force spikes, and known attacker IPs in real time and stop them with your computer's native firewall. Free & MIT open-source." />
+  <meta property="og:title" content="LanLatch™ — Free Network Intrusion Detector & Blocker" />
+  <meta property="og:description" content="Spot port scans, brute-force spikes, and known attacker IPs in real time and stop them with your computer's native firewall. Free for personal use only. Copyright © 2026 Jose Santiago (LanLatch™). All Rights Reserved." />
   <meta property="og:url" content="https://lanlatch-security.github.io/lanlatch/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="LanLatch™ — Free Network Intrusion Detector & Firewall Blocker" />
-  <meta name="twitter:description" content="Free open-source intrusion detection, live community attacker blacklists, and pop-up alerts for Windows, macOS, and Linux." />
+  <meta name="twitter:description" content="Free-to-use intrusion detection, live community attacker blacklists, and pop-up alerts for Windows, macOS, and Linux." />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -25,7 +25,7 @@
     "softwareVersion": "1.0.0",
     "url": "https://lanlatch-security.github.io/lanlatch/",
     "downloadUrl": "https://github.com/lanlatch-security/lanlatch",
-    "license": "https://opensource.org/licenses/MIT",
+    "copyrightNotice": "Copyright (c) 2026 Jose Santiago. All Rights Reserved. Personal Use Only — No Selling or Redistribution.",
     "description": "Free, open-source network intrusion detector and native OS firewall blocker with live community attacker blacklists, pop-up alerts, and timed auto-unblock.",
     "offers": {
       "@type": "Offer",
@@ -70,7 +70,7 @@
         <div class="truncate">
           <div class="flex items-center gap-2">
             <span class="font-bold text-base sm:text-lg tracking-tight text-white">LanLatch<sup class="text-[10px] text-emerald-400 font-semibold ml-0.5">™</sup></span>
-            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">MIT Free &amp; Open Source</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">© 2026 Jose Santiago • Use Only</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">Intrusion Detection, Hacker Blacklist &amp; 1-Click Firewall Blocker</p>
         </div>
@@ -768,6 +768,65 @@
       </section>
     </div>
   </main>
+
+  <!-- Legal Footer -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-20 pt-2 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+    <p>Copyright © 2026 Jose Santiago (LanLatch™) • All Rights Reserved • Personal Use Only (No Selling/Redistribution) • Provided <strong class="text-slate-400">"AS IS"</strong> without warranty for lawful defensive use only.</p>
+    <div class="flex items-center gap-3">
+      <button id="btn-open-terms" type="button" class="text-slate-400 hover:text-emerald-300 underline underline-offset-2 transition-colors">Terms of Service</button>
+      <button id="btn-open-privacy" type="button" class="text-slate-400 hover:text-emerald-300 underline underline-offset-2 transition-colors">Privacy Policy</button>
+    </div>
+  </footer>
+
+  <!-- First-Use Clickwrap "AS IS" Agreement Modal -->
+  <div id="clickwrap-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+          <i data-lucide="scale" class="w-5 h-5 text-amber-400"></i>
+        </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white">LanLatch™ Terms &amp; "AS IS" Agreement</h3>
+          <p class="text-[11px] text-slate-400">Copyright © 2026 Jose Santiago. All Rights Reserved.</p>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-[11px] text-slate-300 space-y-2 max-h-52 overflow-y-auto leading-relaxed">
+        <p><strong class="text-white">Personal Use Only (No Selling/Redistribution):</strong> You may use LanLatch™ for free for lawful defensive security only. Selling, copying, modifying, or redistributing is strictly prohibited.</p>
+        <p class="text-amber-200 font-semibold">PROVIDED "AS IS" &amp; "WITH ALL FAULTS": JOSE SANTIAGO DISCLAIMS ALL EXPRESS AND IMPLIED WARRANTIES (INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT) AND MAKES NO GUARANTEE AGAINST CYBERATTACKS OR DATA LOSS.</p>
+        <p class="text-amber-200 font-semibold">LIMITATION OF LIABILITY ($0 CAP): TO THE MAXIMUM EXTENT PERMITTED BY LAW, JOSE SANTIAGO SHALL NOT BE LIABLE FOR ANY DAMAGES (INCLUDING ORDINARY NEGLIGENCE, FALSE POSITIVES, FIREWALL/HOSTS CHANGES, OR BREACHES). TOTAL LIABILITY IS CAPPED AT $0.00 AND YOUR SOLE REMEDY IS TO STOP USING THE SOFTWARE.</p>
+      </div>
+
+      <label class="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer">
+        <input id="chk-clickwrap-agree" type="checkbox" class="mt-0.5 accent-emerald-500 w-4 h-4 shrink-0" />
+        <span>I have read and agree to the <strong>Terms of Service</strong>, <strong>"AS IS" Disclaimer</strong>, <strong>Privacy Policy</strong>, and <strong>Personal Use Only</strong> license.</span>
+      </label>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-clickwrap-full-terms" type="button" class="text-xs text-slate-400 hover:text-emerald-300 underline underline-offset-2">Read Full Terms</button>
+        <button id="btn-clickwrap-accept" type="button" disabled
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors">
+          I Agree &amp; Continue
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Document Modal (Terms of Service / Privacy Policy) -->
+  <div id="legal-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+        <h3 id="legal-modal-title" class="text-sm sm:text-base font-semibold text-white">Terms of Service</h3>
+        <button id="btn-close-legal" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <div id="legal-modal-body" class="p-5 overflow-y-auto text-xs text-slate-300 space-y-3 leading-relaxed">
+        <!-- Populated by JS -->
+      </div>
+      <div class="px-5 py-3 border-t border-slate-800 bg-slate-950/60 flex justify-end">
+        <button id="btn-accept-legal" type="button" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">Close</button>
+      </div>
+    </div>
+  </div>
 
   <!-- In-Page Confirmation Modal -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1617,7 +1676,7 @@
           `Targeted Ports:  ${ports}`,
           `Observed Hits:   ${hits}`,
           'Action Taken:    Blocked locally via native OS firewall',
-          'Software:        LanLatch™ Open-Source Intrusion Blocker',
+          'Software:        LanLatch™ Intrusion Blocker',
           '',
           'Notes for ISP Abuse Team:',
           'The IP address above performed unauthorized scanning or connection attempts',
@@ -2686,6 +2745,63 @@
       document.querySelectorAll('.ai-chip').forEach(btn => {
         btn.addEventListener('click', () => sendAiPrompt(btn.dataset.aiPrompt));
       });
+
+      // --- Terms of Service & Privacy Policy Modal ---
+      const legalDocs = {
+        terms: {
+          title: 'LanLatch™ Terms of Service (Updated Dec 2, 2026)',
+          html: `
+            <p>By accessing this website or downloading/running LanLatch™, you agree to these Terms. <strong>Copyright © 2026 Jose Santiago (LanLatch™). All Rights Reserved.</strong> You are granted a limited license <strong>solely to use</strong> this software for free. <strong>Selling, reselling, copying, modifying, or redistributing any part of LanLatch™ is strictly prohibited</strong> without written permission. The <strong>LanLatch™</strong> name and branding are trademarks of Jose Santiago.</p>
+            <p><strong class="text-white">Lawful &amp; Defensive Use Only:</strong> Use LanLatch™ strictly on computers and networks you own or have explicit permission to administer. Unauthorized scanning, harassment, or "hacking back" is prohibited.</p>
+            <p><strong class="text-white">No Guarantee of Security:</strong> LanLatch™ is a best-effort supplementary tool and cannot guarantee complete protection against cyberattacks, malware, ransomware, spyware, phishing, or data loss. Maintain OS updates, antivirus, strong passwords, 2FA, and backups.</p>
+            <p><strong class="text-white">Assumption of Risk:</strong> Running the local agent with Administrator/sudo privileges modifies OS firewall rules and (if enabled) your hosts file. You assume all risk of false positives, blocked sites, or configuration errors.</p>
+            <p><strong class="text-white">Third-Party Feeds &amp; AI:</strong> Community blocklists, geolocation lookups, and AI assistant replies are provided for informational use without warranties of accuracy.</p>
+            <p class="text-amber-200 font-medium">DISCLAIMER OF ALL WARRANTIES ("AS IS" / "WITH ALL FAULTS"): THE SOFTWARE AND WEBSITE ARE PROVIDED STRICTLY "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED, OR STATUTORY, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, ACCURACY, SECURITY, OR NON-INFRINGEMENT.</p>
+            <p class="text-amber-200 font-medium">LIMITATION OF LIABILITY ($0 CAP) &amp; SOLE REMEDY: TO THE MAXIMUM EXTENT PERMITTED BY LAW, JOSE SANTIAGO SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, PUNITIVE, OR CONSEQUENTIAL DAMAGES (INCLUDING DATA LOSS, NETWORK OUTAGES, FALSE POSITIVES, OR SECURITY BREACHES) UNDER CONTRACT, TORT (INCLUDING ORDINARY NEGLIGENCE), OR STRICT LIABILITY. TOTAL AGGREGATE LIABILITY SHALL NOT EXCEED ZERO DOLLARS ($0.00), AND YOUR SOLE REMEDY IS TO STOP USING AND UNINSTALL THE SOFTWARE. GOVERNED BY THE LAWS OF THE COMMONWEALTH OF MASSACHUSETTS.</p>
+          `
+        },
+        privacy: {
+          title: 'LanLatch™ Privacy Policy (Updated Dec 2, 2026)',
+          html: `
+            <p><strong class="text-emerald-300">Zero Data Collection:</strong> LanLatch™ collects zero personal data, zero telemetry, zero analytics, and zero usage tracking. Jose Santiago operates no backend servers or user databases.</p>
+            <p><strong class="text-white">100% Local Processing:</strong> Intrusion monitoring, firewall blocking, offline password strength checks, and phishing URL inspections run locally on your device. If you save an optional Gemini API key in AI Settings, it is stored only in your own browser's localStorage.</p>
+            <p><strong class="text-white">Optional Third-Party Services:</strong> This static site is hosted on GitHub Pages and loads UI assets from public CDNs. Only when you use optional features will your browser/agent contact third-party services directly: Blocklist.de, Spamhaus DROP, URLHaus, StevenBlack (threat feeds), ipwho.is / ARIN RDAP (when you click Trace IP or abuse lookup), your browser's Speech Recognition (when you tap the mic), or Google's Gemini API (only if you enter your own API key).</p>
+            <p><strong class="text-white">1-Click Email ISP:</strong> Opens your own email client via a standard mailto link; LanLatch™ never sees or sends your email.</p>
+          `
+        }
+      };
+
+      function openLegalModal(kind) {
+        const doc = legalDocs[kind];
+        document.getElementById('legal-modal-title').textContent = doc.title;
+        document.getElementById('legal-modal-body').innerHTML = doc.html;
+        document.getElementById('legal-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-open-terms').addEventListener('click', () => openLegalModal('terms'));
+      document.getElementById('btn-open-privacy').addEventListener('click', () => openLegalModal('privacy'));
+      document.getElementById('btn-close-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.add('hidden'));
+      document.getElementById('btn-accept-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.add('hidden'));
+
+      // --- First-Use Clickwrap Gate ---
+      const cwModal = document.getElementById('clickwrap-modal');
+      const cwChk = document.getElementById('chk-clickwrap-agree');
+      const cwAccept = document.getElementById('btn-clickwrap-accept');
+      let hasAcceptedTerms = false;
+      try { hasAcceptedTerms = localStorage.getItem('lanlatch_terms_accepted_v1') === 'true'; } catch (_) {}
+      if (!hasAcceptedTerms && cwModal) {
+        cwModal.classList.remove('hidden');
+      }
+      cwChk.addEventListener('change', () => {
+        cwAccept.disabled = !cwChk.checked;
+      });
+      cwAccept.addEventListener('click', () => {
+        if (!cwChk.checked) return;
+        try { localStorage.setItem('lanlatch_terms_accepted_v1', 'true'); } catch (_) {}
+        cwModal.classList.add('hidden');
+        showToast('Terms accepted. Welcome to LanLatch™!', 'emerald');
+      });
+      document.getElementById('btn-clickwrap-full-terms').addEventListener('click', () => openLegalModal('terms'));
 
       // Initialize
       initChart();

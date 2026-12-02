@@ -1,6 +1,6 @@
 # LanLatch — Free Network Intrusion Detector & Firewall Blocker
 
-LanLatch is a free, open-source program anyone can run on Windows, macOS, or Linux to spot suspicious network activity (port scans, brute-force spikes, and unexpected connections) and block offending IPs with one click.
+LanLatch is a free-to-use proprietary program anyone can run on Windows, macOS, or Linux to spot suspicious network activity (port scans, brute-force spikes, and unexpected connections) and block offending IPs with one click.
 
 ## How It Works
 
@@ -37,4 +37,4 @@ sudo ./start_mac_linux.sh
 - **1-Click Rollback:** Remove any block or roll back all LanLatch rules anytime.
 
 ## License
-MIT License — completely free to use, share, and modify.
+Copyright © 2026 Jose Santiago. All Rights Reserved. Free for personal use only — selling, copying, modifying, or redistributing is prohibited (see `LICENSE`).

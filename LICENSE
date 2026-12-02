@@ -1,21 +1,50 @@
-MIT License
+LANLATCH™ PROPRIETARY FREE-TO-USE LICENSE & "AS IS" AGREEMENT
+Copyright (c) 2026 Jose Santiago. All Rights Reserved.
 
-Copyright (c) 2026 LanLatch Contributors
+1. OWNERSHIP, COPYRIGHT & TRADEMARK
+This software, website, source code, executables, documentation, design, and related
+materials (collectively, the "Software") are the copyrighted property of Jose Santiago.
+All rights not expressly granted below are strictly reserved. The name "LanLatch™" and
+all associated branding are trademarks of Jose Santiago.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+2. STRICTLY LIMITED LICENSE — PERSONAL USE ONLY
+Subject to your strict compliance with this License and TERMS_OF_SERVICE.md, Jose Santiago
+grants you a limited, revocable, non-exclusive, non-transferable, non-sublicensable license
+solely to download, install, and USE the Software free of charge for lawful, defensive
+security purposes on computers and networks you own or are expressly authorized to administer.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+3. STRICT PROHIBITIONS (NO SELLING, COPYING, MODIFYING, OR REDISTRIBUTION)
+You may NOT, without prior written permission from Jose Santiago:
+  (a) Sell, resell, rent, lease, sublicense, monetize, or use the Software for any
+      commercial purpose or paid service;
+  (b) Copy, republish, redistribute, mirror, or share modified or unmodified copies
+      of the Software or its source code;
+  (c) Modify, adapt, translate, create derivative works from, or rebrand the Software;
+  (d) Remove, obscure, or alter any copyright, trademark (LanLatch™), or legal notices.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+4. CONSPICUOUS DISCLAIMER OF ALL WARRANTIES ("AS IS" / "WITH ALL FAULTS")
+THE SOFTWARE IS PROVIDED STRICTLY "AS IS", "WITH ALL FAULTS", AND "AS AVAILABLE", AT YOUR
+SOLE RISK. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, JOSE SANTIAGO EXPRESSLY
+DISCLAIMS ALL WARRANTIES AND CONDITIONS OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY,
+OR ARISING FROM COURSE OF DEALING OR USAGE OF TRADE, INCLUDING WITHOUT LIMITATION ALL
+IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, QUIET
+ENJOYMENT, ACCURACY, SECURITY, AND NON-INFRINGEMENT. JOSE SANTIAGO DOES NOT WARRANT THAT
+THE SOFTWARE WILL DETECT OR STOP ALL INTRUSIONS, MALWARE, RANSOMWARE, SPYWARE, OR PHISHING,
+OR THAT OPERATION WILL BE UNINTERRUPTED OR ERROR-FREE.
+
+5. COMPLETE EXCLUSION OF DAMAGES, $0 LIABILITY CAP & SOLE REMEDY
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL JOSE SANTIAGO OR ANY
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, PUNITIVE,
+OR CONSEQUENTIAL DAMAGES OF ANY KIND (INCLUDING LOSS OF DATA, LOSS OF PROFITS, BUSINESS
+INTERRUPTION, NETWORK OUTAGES, SYSTEM OR FIREWALL MISCONFIGURATION, FALSE POSITIVES, OR
+SECURITY BREACHES) ARISING OUT OF OR RELATING TO THE SOFTWARE, WHETHER IN CONTRACT, TORT
+(INCLUDING ORDINARY NEGLIGENCE), STRICT LIABILITY, OR ANY OTHER LEGAL THEORY, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. BECAUSE THE SOFTWARE IS PROVIDED FREE OF
+CHARGE, JOSE SANTIAGO'S TOTAL AGGREGATE LIABILITY FOR ANY CLAIM SHALL NOT EXCEED ZERO
+DOLLARS ($0.00). YOUR SOLE AND EXCLUSIVE REMEDY FOR ANY DISSATISFACTION OR ISSUE IS TO
+IMMEDIATELY STOP USING AND UNINSTALL THE SOFTWARE.
+
+6. GOVERNING LAW & SEVERABILITY
+This License is governed by the laws of the Commonwealth of Massachusetts, without regard
+to conflict-of-law rules. If any provision is held unenforceable, it shall be enforced to
+the maximum extent permitted by law and all remaining provisions shall remain in full force.
