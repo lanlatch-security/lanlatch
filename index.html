@@ -295,6 +295,22 @@
           <!-- Populated by JS -->
         </div>
       </section>
+
+      <!-- Live Agent Logs -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Live Agent Logs</h2>
+            <p class="text-xs text-slate-400">Real-time feed from your local LanLatch agent (updates every 3s)</p>
+          </div>
+          <button id="btn-clear-logs" type="button" class="text-xs text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition-colors">
+            Clear Logs
+          </button>
+        </div>
+        <div id="live-logs-box" class="bg-slate-950 p-4 h-56 overflow-y-auto font-mono-code text-xs space-y-1.5 text-slate-300">
+          <div class="text-slate-500">Waiting for live agent logs (start start_windows.bat as Administrator)...</div>
+        </div>
+      </section>
     </div>
 
     <!-- VIEW 2: FIREWALL & BLACKLIST -->
@@ -1021,6 +1037,14 @@
           cmd: `# 1. Sync fresh community hacker blacklist:\npython3 agent/lanlatch_agent.py --sync-blacklist\n\n# 2. Launch with active firewall blocking:\nchmod +x start_mac_linux.sh\nsudo ./start_mac_linux.sh\n\n# Emergency rollback (unblock all LanLatch rules):\nsudo python3 agent/lanlatch_agent.py --unblock-all`
         }
       };
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
 
       // --- Web Audio Alert Chime ---
       let audioCtx = null;
@@ -2105,6 +2129,15 @@
         renderAll();
       });
 
+      document.getElementById('btn-clear-logs').addEventListener('click', () => {
+        const box = document.getElementById('live-logs-box');
+        if (box) box.innerHTML = '<div class="text-slate-500">Logs cleared.</div>';
+        if (isLocalAgentHost) {
+          fetch('/api/clear-logs', { method: 'POST' }).catch(() => {});
+        }
+        showToast('Cleared live logs view.', 'emerald');
+      });
+
       document.getElementById('alerts-container').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
@@ -2877,6 +2910,102 @@
         showToast('Terms accepted. Welcome to LanLatch™!', 'emerald');
       });
       document.getElementById('btn-clickwrap-full-terms').addEventListener('click', () => openLegalModal('terms'));
+
+      // --- LIVE LOCAL AGENT BRIDGE (Auto-activates when served by lanlatch_agent.py on 127.0.0.1) ---
+      const isLocalAgentHost = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && window.location.port !== '';
+      let liveAgentConnected = false;
+
+      async function syncFromLocalAgent() {
+        if (!isLocalAgentHost) return;
+        try {
+          const resp = await fetch('/api/status');
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (!liveAgentConnected) {
+            liveAgentConnected = true;
+            document.getElementById('status-headline').textContent = data.dryRun
+              ? `Live Monitor Active (${data.os} — Safe Dry-Run Mode)`
+              : `LIVE PROTECTION ACTIVE (${data.os} Native Firewall)`;
+            const badge = document.getElementById('mode-badge');
+            badge.textContent = data.dryRun ? 'Live Dry-Run' : 'Live Firewall';
+            badge.className = 'text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-medium';
+            // Clear demo simulator sample records once connected to real agent
+            state.alerts = [];
+            state.blocked = [];
+            showToast(`Connected to Live LanLatch Agent (${data.os})!`, 'emerald');
+          }
+          state.connectionsPerMin = Number(data.connectionsPerMin || 0);
+          state.autoBlock = Boolean(data.autoBlock);
+          state.autoBlockBlacklist = Boolean(data.autoBlockBlacklist);
+          state.alerts = Array.isArray(data.alerts) ? data.alerts : [];
+          state.blocked = Array.isArray(data.blocked) ? data.blocked : [];
+          if (Array.isArray(data.logs)) {
+            const box = document.getElementById('live-logs-box');
+            if (box) {
+              box.innerHTML = data.logs.length === 0
+                ? '<div class="text-slate-500">No events logged yet.</div>'
+                : data.logs.map(l => {
+                    const color = l.level === 'error' ? 'text-rose-400' : l.level === 'warn' ? 'text-amber-300' : 'text-emerald-300';
+                    return `<div><span class="text-slate-500">[${escapeHtml(l.time)}]</span> <span class="${color} font-semibold">[${escapeHtml(String(l.level || 'info').toUpperCase())}]</span> ${escapeHtml(l.message)}</div>`;
+                  }).join('');
+            }
+          }
+          if (typeof data.blacklistCount === 'number') {
+            document.getElementById('kpi-blacklist').textContent = data.blacklistCount;
+          }
+          if (Array.isArray(data.whitelist)) {
+            state.whitelist = data.whitelist.map(ip => ({
+              ip,
+              label: ip === '127.0.0.1' || ip === '::1' ? 'Localhost Loopback' : 'Protected System / Trusted IP',
+              locked: ip === '127.0.0.1' || ip === '::1'
+            }));
+          }
+          pushChartPoint(state.connectionsPerMin, state.alerts.length);
+          renderAll();
+          if (typeof data.blacklistCount === 'number') {
+            document.getElementById('kpi-blacklist').textContent = data.blacklistCount;
+          }
+        } catch (_) {}
+      }
+
+      if (isLocalAgentHost) {
+        const origBlockIP = blockIP;
+        blockIP = function(ip, reason) {
+          fetch('/api/block', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip, reason })
+          }).then(() => syncFromLocalAgent()).catch(() => {});
+          return origBlockIP(ip, reason);
+        };
+
+        document.getElementById('blocked-list').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-unblock-ip]');
+          if (!btn) return;
+          fetch('/api/unblock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip: btn.dataset.unblockIp })
+          }).then(() => syncFromLocalAgent()).catch(() => {});
+        });
+
+        document.getElementById('modal-confirm').addEventListener('click', () => {
+          fetch('/api/unblock-all', { method: 'POST' }).then(() => syncFromLocalAgent()).catch(() => {});
+        });
+
+        document.getElementById('btn-autoblock').addEventListener('click', () => {
+          setTimeout(() => {
+            fetch('/api/config', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ autoBlock: state.autoBlock })
+            }).catch(() => {});
+          }, 50);
+        });
+
+        syncFromLocalAgent();
+        setInterval(() => { if (state.monitoring) syncFromLocalAgent(); }, 3000);
+      }
 
       // Initialize
       initChart();
