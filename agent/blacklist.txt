@@ -1,0 +1,10 @@
+# LanLatch™ Threat Blacklist
+# Add one IPv4 address or CIDR range per line (lines starting with # are ignored).
+# Run `python3 agent/lanlatch_agent.py --sync-blacklist` to pull live community
+# attacker IP feeds (Blocklist.de + Spamhaus DROP) automatically.
+
+# RFC 5737 documentation/test entries (safe starter placeholders for testing):
+198.51.100.23 # Sample SSH Brute-Force Bot
+203.0.113.77 # Sample Ransomware C2 Node
+192.0.2.144 # Sample Port Scanner Swarm
+198.51.100.0/24 # Sample Malicious Subnet Range
