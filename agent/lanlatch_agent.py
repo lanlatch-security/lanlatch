@@ -3,9 +3,13 @@
 LanLatch™ Local Agent — Free, Zero-Dependency Network Intrusion Detector & Firewall Blocker
 Includes:
   - Live Threat Blacklist matching (IP + CIDR subnets from agent/blacklist.txt)
-  - 1-command community threat-feed sync (--sync-blacklist: Blocklist.de + Spamhaus DROP)
+  - Automatic background community threat-feed sync (Blocklist.de + Spamhaus DROP)
   - Timed auto-unblock (--ban-hours 24 default, 0 = permanent)
   - Local Process / App identification on alerts
+  - White-Hat Active Defense:
+      * Optional Decoy Honeypot Trap (--honeypot-ports 2323,2222)
+      * Local Open-Port Exposure Self-Audit (/api/audit)
+      * Automated ISP Abuse Report Generator (/api/abuse-report)
   - Native OS firewall blocking (Windows netsh, macOS pfctl, Linux ufw/iptables)
 License: MIT
 """
@@ -24,11 +28,20 @@ import threading
 import time
 import urllib.request
 import webbrowser
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SENSITIVE_PORTS = {21, 22, 23, 25, 135, 139, 445, 1433, 3306, 3389, 4444, 5900}
+RISKY_EXPOSED_PORTS = {
+    21: ("FTP (Unencrypted)", "Disable FTP or switch to SFTP."),
+    23: ("Telnet (Unencrypted)", "Disable Telnet immediately; use SSH instead."),
+    135: ("Windows RPC", "Block port 135 from public/untrusted networks."),
+    139: ("NetBIOS", "Restrict NetBIOS to private LAN only."),
+    445: ("SMB File Sharing", "Never expose SMB (445) to the internet."),
+    3389: ("Remote Desktop (RDP)", "Restrict RDP behind a VPN or disable if unused."),
+    5900: ("VNC Remote Screen", "Bind VNC to 127.0.0.1 and tunnel over SSH/VPN."),
+}
 DEFAULT_WHITELIST = {"127.0.0.1", "::1", "1.1.1.1", "8.8.8.8", "8.8.4.4", "9.9.9.9"}
 COMMUNITY_FEEDS = [
     ("Blocklist.de All Attackers", "https://lists.blocklist.de/lists/all.txt"),
@@ -37,7 +50,6 @@ COMMUNITY_FEEDS = [
 
 
 def resource_base_dir() -> Path:
-    """Supports both running from source and PyInstaller --onefile bundles."""
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         return Path(sys._MEIPASS)
     return Path(__file__).resolve().parent.parent
@@ -74,7 +86,6 @@ def get_local_ips() -> set:
 
 
 def sync_community_blacklist(blacklist_path: Path, whitelist: set) -> int:
-    """Downloads free public attacker IP feeds into blacklist.txt (zero pip dependencies)."""
     entries = set()
     if blacklist_path.exists():
         for line in blacklist_path.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -164,7 +175,7 @@ class FirewallManager:
         if not is_valid_ip(ip):
             return False, "Invalid IP address"
         if self.dry_run:
-            return True, f"[DRY-RUN] Simulated firewall rule for {ip}"
+            return True, f"[DRY-RUN] Simulated firewall unblock for {ip}"
         rule = f"LanLatch_Block_{ip.replace('.', '_').replace(':', '_')}"
 
         if self.os_name == "windows":
@@ -185,6 +196,74 @@ class FirewallManager:
         return False, f"Unsupported OS: {self.os_name}"
 
 
+class HoneypotTrap:
+    """Legal, strictly local decoy TCP listener that catches & auto-blocks scanners touching unused ports."""
+
+    def __init__(self, engine: "LanLatchEngine", ports: list[int]):
+        self.engine = engine
+        self.ports = [p for p in ports if 1024 <= p <= 65535 or p in (23,)]
+        self.sockets = []
+        self.active_ports = []
+
+    def start(self):
+        for port in self.ports:
+            try:
+                srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                srv.bind(("0.0.0.0", port))
+                srv.listen(5)
+                srv.settimeout(2.0)
+                self.sockets.append(srv)
+                self.active_ports.append(port)
+                threading.Thread(target=self._accept_loop, args=(srv, port), daemon=True).start()
+            except OSError:
+                continue
+
+    def _accept_loop(self, srv: socket.socket, port: int):
+        while self.engine.running:
+            try:
+                conn, addr = srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            remote_ip = addr[0]
+            try:
+                # Defensive tarpit: waste automated scanner threads briefly before dropping
+                conn.settimeout(2.0)
+                conn.sendall(b"220 Service Ready\r\n")
+                for _ in range(4):
+                    if not self.engine.running:
+                        break
+                    time.sleep(1.5)
+                    conn.sendall(b" ")
+            except Exception:
+                pass
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            with self.engine.lock:
+                if remote_ip not in self.engine.whitelist and remote_ip not in self.engine.blocked:
+                    self.engine._record_threat(
+                        remote_ip,
+                        f"Honeypot Decoy Trap Triggered (Port {port})",
+                        "critical",
+                        [port],
+                        1,
+                        process_name=f"LanLatch Decoy :{port}",
+                        force_auto_block=True,
+                    )
+
+    def stop(self):
+        for srv in self.sockets:
+            try:
+                srv.close()
+            except Exception:
+                pass
+
+
 class LanLatchEngine:
     def __init__(self, blacklist_path: Path, dry_run: bool = False, port_scan_threshold: int = 8, flood_threshold: int = 20, ban_hours: int = 24):
         self.lock = threading.Lock()
@@ -193,7 +272,7 @@ class LanLatchEngine:
         self.dry_run = dry_run
         self.auto_block = False
         self.auto_block_blacklist = True
-        self.ban_hours = max(0, int(ban_hours))  # 0 = permanent
+        self.ban_hours = max(0, int(ban_hours))
         self.port_scan_threshold = port_scan_threshold
         self.flood_threshold = flood_threshold
         self.whitelist = get_local_ips()
@@ -201,6 +280,8 @@ class LanLatchEngine:
         self.blacklist_nets = []
         self.alerts = []
         self.blocked = {}
+        self.offender_strikes = collections.Counter()  # Escalates repeat attackers
+        self.honeypot_ports = []
         self.next_alert_id = 1
         self.recent_events = collections.deque()
         self.connections_count = 0
@@ -235,6 +316,73 @@ class LanLatchEngine:
         except ValueError:
             return False
 
+    def run_local_self_audit(self) -> list[dict]:
+        """White-hat local self-audit: checks which ports are listening on this computer."""
+        os_name = platform.system().lower()
+        cmd = ["netstat", "-ano"] if os_name == "windows" else (
+            ["ss", "-tuln"] if shutil.which("ss") else ["netstat", "-an"]
+        )
+        findings = []
+        seen_ports = set()
+        try:
+            out = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5)
+            port_re = re.compile(r"(0\.0\.0\.0|\*|\[::\]|127\.0\.0\.1)[:.](\d+)")
+            for line in out.splitlines():
+                if "LISTEN" not in line.upper():
+                    continue
+                m = port_re.search(line)
+                if not m:
+                    continue
+                bind_addr, port_str = m.group(1), m.group(2)
+                port = int(port_str)
+                if port in seen_ports:
+                    continue
+                seen_ports.add(port)
+                is_public = bind_addr in ("0.0.0.0", "*", "[::]")
+                if port in RISKY_EXPOSED_PORTS and is_public:
+                    svc, advice = RISKY_EXPOSED_PORTS[port]
+                    findings.append({
+                        "port": port,
+                        "service": svc,
+                        "exposure": "All Interfaces (0.0.0.0)",
+                        "risk": "high",
+                        "recommendation": advice,
+                    })
+                elif port in self.honeypot_ports:
+                    findings.append({
+                        "port": port,
+                        "service": "LanLatch Decoy Trap",
+                        "exposure": "Active Honeypot",
+                        "risk": "safe",
+                        "recommendation": "Intentionally listening as a decoy trap.",
+                    })
+        except Exception:
+            pass
+        return findings
+
+    def generate_abuse_report(self, ip: str) -> str:
+        """Generates a clean forensic abuse report ready to submit to an ISP or AbuseIPDB."""
+        with self.lock:
+            block_rec = self.blocked.get(ip)
+            alert_recs = [a for a in self.alerts if a["ip"] == ip]
+        utc_now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        reason = block_rec["reason"] if block_rec else (alert_recs[0]["type"] if alert_recs else "Suspicious Network Intrusion")
+        ports = alert_recs[0]["ports"] if alert_recs else "Logged by OS firewall"
+        hits = alert_recs[0]["hits"] if alert_recs else "Multiple"
+        return (
+            f"=== LanLatch™ Network Abuse Incident Report ===\n"
+            f"Generated (UTC): {utc_now}\n"
+            f"Source IP:       {ip}\n"
+            f"Incident Type:   {reason}\n"
+            f"Targeted Ports:  {ports}\n"
+            f"Observed Hits:   {hits}\n"
+            f"Action Taken:    Blocked locally via native OS firewall\n"
+            f"Reporter Host:   {platform.system()} (LanLatch Open-Source Intrusion Blocker)\n"
+            f"\nNotes for ISP Abuse Team:\n"
+            f"The above IP address performed unauthorized scanning or connection attempts\n"
+            f"against this host. Please investigate or mitigate abusive traffic from this host.\n"
+        )
+
     def _get_windows_pid_map(self) -> dict[str, str]:
         mapping = {}
         try:
@@ -248,7 +396,6 @@ class LanLatchEngine:
         return mapping
 
     def _parse_netstat_connections(self) -> list[tuple[str, int, str]]:
-        """Returns list of (remote_ip, local_port, process_name)."""
         os_name = platform.system().lower()
         pid_map = self._get_windows_pid_map() if os_name == "windows" else {}
         cmd = ["netstat", "-ano"] if os_name == "windows" else (
@@ -286,7 +433,6 @@ class LanLatchEngine:
         return results
 
     def expire_timed_blocks(self):
-        """Automatically removes temporary firewall blocks once their ban duration elapses."""
         now = time.time()
         expired = []
         with self.lock:
@@ -356,12 +502,16 @@ class LanLatchEngine:
                     )
 
     def _make_block_record(self, ip: str, reason: str, detail: str) -> dict:
+        self.offender_strikes[ip] += 1
+        strikes = self.offender_strikes[ip]
+        effective_hours = 0 if strikes >= 3 else (self.ban_hours * 7 if strikes == 2 and self.ban_hours > 0 else self.ban_hours)
         expires_ts = None
-        expires_label = "Permanent"
-        if self.ban_hours > 0:
-            expires_ts = time.time() + self.ban_hours * 3600
-            exp_dt = datetime.now() + timedelta(hours=self.ban_hours)
-            expires_label = f"Auto-unblocks in {self.ban_hours}h ({exp_dt.strftime('%H:%M')})"
+        expires_label = "Permanent (Repeat Offender)" if strikes >= 3 else "Permanent"
+        if effective_hours > 0:
+            expires_ts = time.time() + effective_hours * 3600
+            exp_dt = datetime.now() + timedelta(hours=effective_hours)
+            tag = f"Strike {strikes} • " if strikes > 1 else ""
+            expires_label = f"{tag}Auto-unblocks in {effective_hours}h ({exp_dt.strftime('%H:%M')})"
         return {
             "ip": ip,
             "reason": reason,
@@ -426,6 +576,7 @@ class LanLatchEngine:
                 "autoBlock": self.auto_block,
                 "autoBlockBlacklist": self.auto_block_blacklist,
                 "banHours": self.ban_hours,
+                "honeypotPorts": list(self.honeypot_ports),
                 "blacklistCount": len(self.blacklist_ips) + len(self.blacklist_nets),
                 "connectionsPerMin": self.connections_count,
                 "portScanThreshold": self.port_scan_threshold,
@@ -455,6 +606,8 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
         def do_GET(self):
             if self.path == "/api/status":
                 return self._send_json(200, engine.get_state())
+            if self.path == "/api/audit":
+                return self._send_json(200, {"findings": engine.run_local_self_audit()})
             if self.path in ("/", "/index.html"):
                 index_file = web_root / "index.html"
                 if index_file.exists():
@@ -486,6 +639,12 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
             if self.path == "/api/unblock-all":
                 count = engine.unblock_all()
                 return self._send_json(200, {"ok": True, "removed": count})
+
+            if self.path == "/api/abuse-report":
+                ip = str(payload.get("ip", "")).strip()
+                if not is_valid_ip(ip):
+                    return self._send_json(400, {"ok": False, "message": "Invalid IP"})
+                return self._send_json(200, {"ok": True, "report": engine.generate_abuse_report(ip)})
 
             if self.path == "/api/blacklist":
                 entry = str(payload.get("ip", "")).strip()
@@ -532,6 +691,7 @@ def main():
     parser = argparse.ArgumentParser(description="LanLatch™ — Free Local Network Intrusion Detector & Blocker")
     parser.add_argument("--port", type=int, default=8765, help="Local dashboard port (default: 8765)")
     parser.add_argument("--ban-hours", type=int, default=24, help="Auto-unblock duration in hours (0 = permanent, default: 24)")
+    parser.add_argument("--honeypot-ports", type=str, default="2323,2222", help="Comma-separated local decoy trap ports (empty to disable)")
     parser.add_argument("--dry-run", action="store_true", help="Alert only; do not modify OS firewall")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open the web browser")
     parser.add_argument("--sync-blacklist", action="store_true", help="Download fresh community hacker IP feeds into agent/blacklist.txt and exit")
@@ -552,6 +712,12 @@ def main():
     if args.unblock_all:
         print("LanLatch: Rollback complete.")
         return
+
+    # Optional white-hat decoy honeypot trap
+    hp_ports = [int(p.strip()) for p in args.honeypot_ports.split(",") if p.strip().isdigit()]
+    honeypot = HoneypotTrap(engine, hp_ports)
+    honeypot.start()
+    engine.honeypot_ports = list(honeypot.active_ports)
 
     def monitor_loop():
         while engine.running:
@@ -579,6 +745,8 @@ def main():
     ban_label = "Permanent" if args.ban_hours == 0 else f"{args.ban_hours}h auto-unblock"
     print(f"\n  LanLatch™ is running in {mode_label} ({ban_label})")
     print(f"  Loaded Blacklist Entries: {len(engine.blacklist_ips) + len(engine.blacklist_nets)}")
+    if engine.honeypot_ports:
+        print(f"  Decoy Honeypot Trap Active on Ports: {', '.join(str(p) for p in engine.honeypot_ports)}")
     print(f"  Dashboard: {url}")
     print("  Press Ctrl+C to stop.\n")
 
@@ -590,6 +758,7 @@ def main():
     except KeyboardInterrupt:
         print("\nStopping LanLatch...")
         engine.running = False
+        honeypot.stop()
         server.shutdown()
 
 

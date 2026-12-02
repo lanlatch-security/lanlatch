@@ -84,6 +84,9 @@
         <button id="tab-firewall" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
           Firewall &amp; Blacklist
         </button>
+        <button id="tab-defense" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
+          Active Defense
+        </button>
         <button id="tab-setup" type="button" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">
           GitHub Setup
         </button>
@@ -413,6 +416,98 @@
       </div>
     </div>
 
+    <!-- VIEW 3: WHITE-HAT ACTIVE DEFENSE -->
+    <div id="view-defense" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Decoy Honeypot Trap -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="radar" class="w-4 h-4 text-amber-400"></i>
+                <h2 class="text-sm sm:text-base font-semibold text-white">Decoy Honeypot Trap</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Opens harmless decoy listeners with a defensive tarpit (stalls scanner bots) and auto-blocks + escalates repeat offenders.</p>
+            </div>
+            <button id="btn-honeypot-toggle" type="button" role="switch" aria-checked="true"
+              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-amber-500/15 border-amber-500/40 text-amber-300">
+              <span id="hp-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="hp-label">Trap: ON</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs cursor-pointer">
+              <input type="checkbox" class="hp-port accent-amber-500" value="2323" checked />
+              <span class="font-mono-code text-slate-200">2323 <span class="text-slate-500">Telnet</span></span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs cursor-pointer">
+              <input type="checkbox" class="hp-port accent-amber-500" value="2222" checked />
+              <span class="font-mono-code text-slate-200">2222 <span class="text-slate-500">SSH</span></span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs cursor-pointer">
+              <input type="checkbox" class="hp-port accent-amber-500" value="33890" />
+              <span class="font-mono-code text-slate-200">33890 <span class="text-slate-500">RDP</span></span>
+            </label>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <span class="text-xs text-slate-400">Catches this session: <strong id="hp-catches" class="text-amber-300 font-mono-code">0</strong></span>
+            <button id="btn-test-honeypot" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition-colors">
+              Test Honeypot Catch
+            </button>
+          </div>
+        </section>
+
+        <!-- Local Port & Exposure Self-Audit -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="search-check" class="w-4 h-4 text-sky-400"></i>
+                <h2 class="text-sm sm:text-base font-semibold text-white">Local Exposure Self-Audit</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Checks your own computer for risky open listening ports so you can close gaps before intruders find them.</p>
+            </div>
+            <button id="btn-run-audit" type="button" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">
+              Run Self-Audit
+            </button>
+          </div>
+          <div id="audit-results" class="space-y-2">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+      </div>
+
+      <!-- Automated ISP Abuse Report Generator -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="file-warning" class="w-4 h-4 text-emerald-400"></i>
+              <h2 class="text-sm sm:text-base font-semibold text-white">Automated ISP Abuse Report Generator</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Build a clean, timestamped forensic report to submit to the attacker's ISP abuse desk or AbuseIPDB.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="select-report-ip" aria-label="Select attacker IP" class="bg-slate-950 border border-slate-700 text-xs font-mono-code text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500">
+              <!-- Populated by JS -->
+            </select>
+            <button id="btn-gen-report" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              Generate Report
+            </button>
+            <button id="btn-copy-report" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+              Copy
+            </button>
+            <button id="btn-dl-report" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+              Download .txt
+            </button>
+          </div>
+        </div>
+        <pre id="abuse-report-output" class="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs font-mono-code text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed min-h-[140px]">Select an attacker IP above and click "Generate Report" to create a ready-to-send ISP abuse incident report.</pre>
+      </section>
+    </div>
+
     <!-- VIEW 3: GITHUB PAGES & COMPUTER SETUP -->
     <div id="view-setup" class="hidden space-y-6">
       <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6">
@@ -507,6 +602,14 @@
         autoBlock: false,
         autoBlockBlacklist: true,
         banHours: 24,
+        honeypotEnabled: true,
+        honeypotCatches: 0,
+        auditFindings: [
+          { port: 445, service: 'SMB File Sharing', exposure: '0.0.0.0 (All Interfaces)', risk: 'high', recommendation: 'Restrict SMB port 445 to private LAN or disable if unused.' },
+          { port: 3389, service: 'Remote Desktop (RDP)', exposure: '0.0.0.0 (All Interfaces)', risk: 'high', recommendation: 'Put RDP behind a VPN or disable Remote Desktop when not needed.' },
+          { port: 2323, service: 'LanLatch Decoy Trap', exposure: 'Active Honeypot', risk: 'safe', recommendation: 'Intentionally listening as a decoy trap to catch scanners.' },
+          { port: 8765, service: 'LanLatch Dashboard', exposure: '127.0.0.1 (Localhost Only)', risk: 'safe', recommendation: 'Bound strictly to localhost — not reachable from outside.' }
+        ],
         popupsEnabled: true,
         soundEnabled: true,
         severityFilter: 'all',
@@ -770,8 +873,15 @@
           showToast(`Block prevented: ${ip} is on the Safe Whitelist.`, 'amber');
           return false;
         }
+        state.offenderStrikes = state.offenderStrikes || {};
+        state.offenderStrikes[ip] = (state.offenderStrikes[ip] || 0) + 1;
+        const strikes = state.offenderStrikes[ip];
         if (!isBlocked(ip)) {
-          const expLabel = state.banHours === 0
+          const expLabel = strikes >= 3
+            ? 'Permanent (3x Repeat Offender)'
+            : strikes === 2 && state.banHours > 0
+            ? `Strike 2 • Escalated (${state.banHours * 7}h)`
+            : state.banHours === 0
             ? 'Permanent'
             : state.banHours === 168
             ? 'Auto-unblocks in 7d'
@@ -1089,7 +1199,7 @@
       }
 
       function renderTabs() {
-        ['dashboard', 'firewall', 'setup'].forEach(tab => {
+        ['dashboard', 'firewall', 'defense', 'setup'].forEach(tab => {
           document.getElementById(`view-${tab}`).classList.toggle('hidden', state.activeTab !== tab);
           const btn = document.getElementById(`tab-${tab}`);
           btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ' + (
@@ -1098,12 +1208,46 @@
         });
       }
 
+      function renderDefense() {
+        document.getElementById('hp-catches').textContent = state.honeypotCatches;
+        const auditBox = document.getElementById('audit-results');
+        auditBox.innerHTML = state.auditFindings.map(item => {
+          const pill = item.risk === 'high'
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          return `
+            <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono-code text-xs font-semibold text-white">Port ${item.port}</span>
+                  <span class="text-xs text-slate-300">${item.service}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded border uppercase font-bold ${pill}">${item.risk === 'high' ? 'Exposed' : 'Protected'}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">${item.recommendation}</p>
+              </div>
+              <span class="text-[10px] font-mono-code text-slate-500 shrink-0">${item.exposure}</span>
+            </div>
+          `;
+        }).join('');
+
+        const sel = document.getElementById('select-report-ip');
+        const ips = Array.from(new Set([
+          ...state.blocked.map(b => b.ip),
+          ...state.alerts.map(a => a.ip),
+          ...state.blacklist.filter(b => !b.ip.includes('/')).map(b => b.ip)
+        ]));
+        const prevVal = sel.value;
+        sel.innerHTML = ips.map(ip => `<option value="${ip}">${ip}</option>`).join('');
+        if (prevVal && ips.includes(prevVal)) sel.value = prevVal;
+      }
+
       function renderAll() {
         renderKPIs();
         renderAlerts();
         renderBlacklist();
         renderBlocked();
         renderWhitelist();
+        renderDefense();
         renderOSCommand();
         renderTabs();
       }
@@ -1111,7 +1255,104 @@
       // --- Event Listeners ---
       document.getElementById('tab-dashboard').addEventListener('click', () => { state.activeTab = 'dashboard'; renderTabs(); });
       document.getElementById('tab-firewall').addEventListener('click', () => { state.activeTab = 'firewall'; renderTabs(); });
+      document.getElementById('tab-defense').addEventListener('click', () => { state.activeTab = 'defense'; renderTabs(); });
       document.getElementById('tab-setup').addEventListener('click', () => { state.activeTab = 'setup'; renderTabs(); });
+
+      document.getElementById('btn-honeypot-toggle').addEventListener('click', () => {
+        state.honeypotEnabled = !state.honeypotEnabled;
+        const btn = document.getElementById('btn-honeypot-toggle');
+        const dot = document.getElementById('hp-dot');
+        const label = document.getElementById('hp-label');
+        btn.setAttribute('aria-checked', String(state.honeypotEnabled));
+        if (state.honeypotEnabled) {
+          btn.className = 'shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-amber-500/15 border-amber-500/40 text-amber-300';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          label.textContent = 'Trap: ON';
+          showToast('Decoy Honeypot Trap enabled.', 'emerald');
+        } else {
+          btn.className = 'shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-slate-800 border-slate-700 text-slate-400';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          label.textContent = 'Trap: OFF';
+          showToast('Decoy Honeypot Trap disabled.', 'amber');
+        }
+      });
+
+      document.getElementById('btn-test-honeypot').addEventListener('click', () => {
+        if (!state.honeypotEnabled) {
+          showToast('Turn the Decoy Honeypot Trap ON first to test catching a scanner.', 'amber');
+          return;
+        }
+        const checkedPorts = Array.from(document.querySelectorAll('.hp-port:checked')).map(el => el.value);
+        const port = checkedPorts.length > 0 ? checkedPorts[Math.floor(Math.random() * checkedPorts.length)] : '2323';
+        const ip = `198.51.100.${Math.floor(Math.random() * 180) + 30}`;
+        state.honeypotCatches += 1;
+        blockIP(ip, `Honeypot Decoy Trap Triggered (Port ${port})`);
+        showPopupAlert({
+          ip,
+          title: `Honeypot Trap Caught Intruder (Port ${port})`,
+          detail: 'Scanner touched unused decoy port — blocked automatically.',
+          severity: 'critical',
+          autoBlocked: true
+        });
+        renderDefense();
+      });
+
+      document.getElementById('btn-run-audit').addEventListener('click', () => {
+        showToast('Local port & exposure self-audit completed.', 'emerald');
+        renderDefense();
+      });
+
+      function buildAbuseReportText(ip) {
+        const blk = state.blocked.find(b => b.ip === ip);
+        const alrt = state.alerts.find(a => a.ip === ip);
+        const reason = blk ? blk.reason : (alrt ? alrt.type : 'Suspicious Network Scanning / Intrusion');
+        const ports = alrt ? alrt.ports : 'Logged by OS firewall';
+        const hits = alrt ? alrt.hits : 'Multiple';
+        const utc = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+        return [
+          '=== LanLatch™ Network Abuse Incident Report ===',
+          `Generated (UTC): ${utc}`,
+          `Source IP:       ${ip}`,
+          `Incident Type:   ${reason}`,
+          `Targeted Ports:  ${ports}`,
+          `Observed Hits:   ${hits}`,
+          'Action Taken:    Blocked locally via native OS firewall',
+          'Software:        LanLatch™ Open-Source Intrusion Blocker',
+          '',
+          'Notes for ISP Abuse Team:',
+          'The IP address above performed unauthorized scanning or connection attempts',
+          'against this host. Please investigate or mitigate abusive traffic from this host.'
+        ].join('\n');
+      }
+
+      document.getElementById('btn-gen-report').addEventListener('click', () => {
+        const ip = document.getElementById('select-report-ip').value;
+        if (!ip) { showToast('No attacker IP available yet.', 'amber'); return; }
+        document.getElementById('abuse-report-output').textContent = buildAbuseReportText(ip);
+        showToast(`Generated ISP abuse report for ${ip}.`, 'emerald');
+      });
+
+      document.getElementById('btn-copy-report').addEventListener('click', () => {
+        const txt = document.getElementById('abuse-report-output').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('Abuse report copied!', 'emerald')).catch(() => fallbackCopy(txt));
+        } else {
+          fallbackCopy(txt);
+        }
+      });
+
+      document.getElementById('btn-dl-report').addEventListener('click', () => {
+        const ip = document.getElementById('select-report-ip').value || 'incident';
+        const txt = document.getElementById('abuse-report-output').textContent;
+        const blob = new Blob([txt + '\n'], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lanlatch_abuse_report_${ip.replace(/\./g, '_')}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Downloaded abuse report .txt', 'emerald');
+      });
 
       document.getElementById('popup-alert-stack').addEventListener('click', (e) => {
         const blockBtn = e.target.closest('button[data-popup-block]');
