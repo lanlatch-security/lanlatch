@@ -493,14 +493,29 @@
             <select id="select-report-ip" aria-label="Select attacker IP" class="bg-slate-950 border border-slate-700 text-xs font-mono-code text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500">
               <!-- Populated by JS -->
             </select>
-            <button id="btn-gen-report" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
-              Generate Report
+            <select id="select-isp-preset" aria-label="Choose ISP abuse contact" class="bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-emerald-500">
+              <option value="abuse@comcast.net">Xfinity / Comcast (abuse@comcast.net)</option>
+              <option value="abuse@verizon.net">Verizon (abuse@verizon.net)</option>
+              <option value="abuse@att.net">AT&amp;T (abuse@att.net)</option>
+              <option value="abuse@charter.net">Spectrum (abuse@charter.net)</option>
+              <option value="abuse@cox.net">Cox (abuse@cox.net)</option>
+              <option value="abuse@t-mobile.com">T-Mobile (abuse@t-mobile.com)</option>
+              <option value="custom">Custom ISP Email...</option>
+            </select>
+            <input id="input-isp-email" type="email" value="abuse@comcast.net" placeholder="ISP abuse email"
+              class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono-code text-slate-100 w-44 focus:outline-none focus:border-emerald-500" />
+            <button id="btn-gen-report" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
+              Preview
             </button>
-            <button id="btn-copy-report" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+            <button id="btn-email-isp" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              1-Click Email ISP
+            </button>
+            <button id="btn-copy-report" type="button" class="px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
               Copy
             </button>
-            <button id="btn-dl-report" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
-              Download .txt
+            <button id="btn-dl-report" type="button" class="px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+              .txt
             </button>
           </div>
         </div>
@@ -1325,11 +1340,37 @@
         ].join('\n');
       }
 
+      document.getElementById('select-isp-preset').addEventListener('change', (e) => {
+        const emailInput = document.getElementById('input-isp-email');
+        if (e.target.value === 'custom') {
+          emailInput.value = '';
+          emailInput.focus();
+        } else {
+          emailInput.value = e.target.value;
+        }
+      });
+
       document.getElementById('btn-gen-report').addEventListener('click', () => {
         const ip = document.getElementById('select-report-ip').value;
         if (!ip) { showToast('No attacker IP available yet.', 'amber'); return; }
         document.getElementById('abuse-report-output').textContent = buildAbuseReportText(ip);
         showToast(`Generated ISP abuse report for ${ip}.`, 'emerald');
+      });
+
+      document.getElementById('btn-email-isp').addEventListener('click', () => {
+        const ip = document.getElementById('select-report-ip').value;
+        const toEmail = document.getElementById('input-isp-email').value.trim();
+        if (!ip) { showToast('Select an attacker IP first.', 'amber'); return; }
+        if (!toEmail || !toEmail.includes('@')) { showToast('Enter a valid ISP abuse email address.', 'amber'); return; }
+        const report = buildAbuseReportText(ip);
+        document.getElementById('abuse-report-output').textContent = report;
+        const subject = encodeURIComponent(`[LanLatch Abuse Report] Unauthorized Intrusion Attempt from ${ip}`);
+        const body = encodeURIComponent(report);
+        const mailtoLink = `mailto:${encodeURIComponent(toEmail)}?subject=${subject}&body=${body}`;
+        const a = document.createElement('a');
+        a.href = mailtoLink;
+        a.click();
+        showToast(`Opened pre-filled email to ${toEmail} — review & click Send!`, 'emerald');
       });
 
       document.getElementById('btn-copy-report').addEventListener('click', () => {
