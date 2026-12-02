@@ -1,0 +1,6 @@
+# LanLatch Anti-Phishing & Spyware Domain Blocklist
+# Run `python3 agent/lanlatch_agent.py --sync-domains` to pull live URLHaus & StevenBlack lists.
+# Protected domains (plex.tv, plex.direct, getchannels.com) are never blocked.
+phishing-login-verify.example
+spyware-telemetry-beacon.example
+fake-bank-security-alert.example

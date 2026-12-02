@@ -33,6 +33,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SENSITIVE_PORTS = {21, 22, 23, 25, 135, 139, 445, 1433, 3306, 3389, 4444, 5900}
+SPYWARE_C2_PORTS = {1337, 4444, 5555, 6667, 31337}
+PROTECTED_DOMAINS = {"localhost", "plex.tv", "app.plex.tv", "plex.direct", "getchannels.com", "github.com"}
+DOMAIN_THREAT_FEEDS = [
+    ("URLHaus Malware/Phishing", "https://urlhaus.abuse.ch/downloads/hostfile/"),
+    ("StevenBlack Spyware/Malware", "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"),
+]
 EVERYDAY_SAFE_PORTS = {53, 80, 123, 443}
 PLEX_SAFE_PORTS = {1900, 5353, 8324, 32400, 32410, 32412, 32413, 32414, 32469}
 CHANNELS_DVR_SAFE_PORTS = {5004, 5353, 8089, 65001}
@@ -125,6 +131,77 @@ def sync_community_blacklist(blacklist_path: Path, whitelist: set) -> int:
     ]
     blacklist_path.write_text("\n".join(header + sorted(entries)) + "\n", encoding="utf-8")
     return added
+
+
+class DomainShieldManager:
+    """Blocks phishing & spyware domains via a safely isolated section in the OS hosts file."""
+
+    START_MARK = "# === LANLATCH ANTI-PHISHING & SPYWARE SHIELD START ==="
+    END_MARK = "# === LANLATCH ANTI-PHISHING & SPYWARE SHIELD END ==="
+
+    def __init__(self, blocklist_path: Path, dry_run: bool = False):
+        self.blocklist_path = blocklist_path
+        self.dry_run = dry_run
+        self.hosts_path = (
+            Path(r"C:\Windows\System32\drivers\etc\hosts")
+            if platform.system().lower() == "windows"
+            else Path("/etc/hosts")
+        )
+
+    def sync_feeds(self, max_domains: int = 15000) -> int:
+        domains = set()
+        for name, url in DOMAIN_THREAT_FEEDS:
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "LanLatch/1.0"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    text = resp.read().decode("utf-8", errors="ignore")
+                for line in text.splitlines():
+                    line = line.split("#")[0].strip()
+                    if not line:
+                        continue
+                    parts = line.split()
+                    dom = parts[-1].lower() if len(parts) >= 2 and parts[0] in ("0.0.0.0", "127.0.0.1") else parts[0].lower()
+                    if "." in dom and dom not in PROTECTED_DOMAINS and not any(dom.endswith("." + p) for p in PROTECTED_DOMAINS):
+                        domains.add(dom)
+                        if len(domains) >= max_domains:
+                            break
+                print(f"  Synced {name}")
+            except Exception as exc:
+                print(f"  Skipped {name} ({exc})")
+        self.blocklist_path.parent.mkdir(parents=True, exist_ok=True)
+        self.blocklist_path.write_text("\n".join(sorted(domains)) + "\n", encoding="utf-8")
+        return len(domains)
+
+    def _strip_section(self, text: str) -> str:
+        pattern = re.compile(rf"\n?{re.escape(self.START_MARK)}.*?{re.escape(self.END_MARK)}\n?", re.DOTALL)
+        return re.sub(pattern, "\n", text).rstrip() + "\n"
+
+    def apply_to_hosts(self) -> tuple[bool, str]:
+        if not self.blocklist_path.exists():
+            return False, "No domain_blocklist.txt found; run --sync-domains first."
+        domains = [
+            d.strip().lower() for d in self.blocklist_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            if d.strip() and not d.strip().startswith("#") and d.strip().lower() not in PROTECTED_DOMAINS
+        ]
+        if self.dry_run:
+            return True, f"[DRY-RUN] Would block {len(domains)} phishing/spyware domains in {self.hosts_path}"
+        try:
+            current = self._strip_section(self.hosts_path.read_text(encoding="utf-8", errors="ignore"))
+            block_lines = [self.START_MARK] + [f"0.0.0.0 {d}" for d in domains] + [self.END_MARK]
+            self.hosts_path.write_text(current + "\n" + "\n".join(block_lines) + "\n", encoding="utf-8")
+            return True, f"Blocked {len(domains)} phishing/spyware domains in {self.hosts_path}"
+        except Exception as exc:
+            return False, f"Could not update hosts file (run as Admin/sudo): {exc}"
+
+    def remove_from_hosts(self) -> tuple[bool, str]:
+        if self.dry_run:
+            return True, f"[DRY-RUN] Would remove LanLatch section from {self.hosts_path}"
+        try:
+            current = self.hosts_path.read_text(encoding="utf-8", errors="ignore")
+            self.hosts_path.write_text(self._strip_section(current), encoding="utf-8")
+            return True, "Removed LanLatch Anti-Phishing & Spyware section from hosts file."
+        except Exception as exc:
+            return False, str(exc)
 
 
 class FirewallManager:
@@ -550,8 +627,8 @@ class LanLatchEngine:
                 elif hits_by_ip[rip] >= self.flood_threshold:
                     reason = "Connection Flood / Brute-Force Spike"
                     severity = "critical"
-                elif 4444 in sensitive_hits[rip]:
-                    reason = "Suspicious Port 4444 Activity"
+                elif any(p in SPYWARE_C2_PORTS for p in ports):
+                    reason = "Suspected Spyware / RAT Outbound Beaconing"
                     severity = "critical"
 
                 if reason:
@@ -762,6 +839,9 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open the web browser")
     parser.add_argument("--sync-blacklist", action="store_true", help="Download fresh community hacker IP feeds into agent/blacklist.txt and exit")
     parser.add_argument("--no-sync", action="store_true", help="Skip automatic background blacklist sync on startup")
+    parser.add_argument("--sync-domains", action="store_true", help="Download free phishing & spyware domain blocklists")
+    parser.add_argument("--enable-domain-shield", action="store_true", help="Block phishing & spyware domains via OS hosts file")
+    parser.add_argument("--disable-domain-shield", action="store_true", help="Remove LanLatch domain shield from OS hosts file")
     parser.add_argument("--unblock-all", action="store_true", help="Remove all tracked blocks and exit")
     args = parser.parse_args()
 
@@ -772,6 +852,23 @@ def main():
         print("LanLatch: Syncing community threat blacklists...")
         added = sync_community_blacklist(blacklist_path, get_local_ips())
         print(f"LanLatch: Done! Added {added} new malicious IP/CIDR entries to {blacklist_path}.")
+        return
+
+    domain_shield = DomainShieldManager(web_root / "agent" / "domain_blocklist.txt", dry_run=args.dry_run)
+    if args.sync_domains:
+        print("LanLatch: Syncing phishing & spyware domain blocklists...")
+        count = domain_shield.sync_feeds()
+        print(f"LanLatch: Saved {count} malicious domains to agent/domain_blocklist.txt.")
+        return
+    if args.enable_domain_shield:
+        if not (web_root / "agent" / "domain_blocklist.txt").exists():
+            domain_shield.sync_feeds()
+        ok, msg = domain_shield.apply_to_hosts()
+        print(f"LanLatch Domain Shield: {msg}")
+        return
+    if args.disable_domain_shield:
+        ok, msg = domain_shield.remove_from_hosts()
+        print(f"LanLatch Domain Shield: {msg}")
         return
 
     engine = LanLatchEngine(blacklist_path=blacklist_path, dry_run=args.dry_run, ban_hours=args.ban_hours)

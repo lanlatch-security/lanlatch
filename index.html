@@ -606,6 +606,37 @@
         <pre id="abuse-report-output" class="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs font-mono-code text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed min-h-[140px]">Select an attacker IP above and click "Generate Report" to create a ready-to-send ISP abuse incident report.</pre>
       </section>
 
+      <!-- Anti-Phishing & Anti-Spyware Shield -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400"></i>
+              <h2 class="text-sm sm:text-base font-semibold text-white">Anti-Phishing &amp; Spyware Blocker (Domain &amp; Beaconing Shield)</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Blocks phishing sites, spyware trackers, and trojan C2 beaconing (ports 1337, 4444, 5555, 31337) while keeping Plex &amp; Channels DVR protected.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-domain-shield" type="button" role="switch" aria-checked="true"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
+              <span id="ds-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="ds-label">Anti-Phishing &amp; Spyware: ON</span>
+            </button>
+            <button id="btn-test-spyware" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 transition-colors">
+              Test Spyware Block
+            </button>
+          </div>
+        </div>
+
+        <form id="form-block-domain" class="flex flex-wrap gap-2">
+          <input id="input-block-domain" type="text" placeholder="Block a phishing or spyware domain (e.g. evil-login.xyz)"
+            class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-rose-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">Block Domain</button>
+        </form>
+
+        <div id="blocked-domains-list" class="flex flex-wrap gap-2"></div>
+      </section>
+
       <!-- All-in-One Personal Security Toolkit -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Phishing & Suspicious Link Checker -->
@@ -777,6 +808,8 @@
         allowWeb: true,
         allowPlex: true,
         allowChannelsDvr: true,
+        domainShieldEnabled: true,
+        blockedDomains: ['phishing-login-verify.example', 'spyware-telemetry-beacon.example', 'fake-bank-security-alert.example'],
         customAllowedPorts: [],
         tracedByIp: {},
         auditFindings: [
@@ -1419,6 +1452,17 @@
         if (prevVal && ips.includes(prevVal)) sel.value = prevVal;
       }
 
+      function renderBlockedDomains() {
+        const box = document.getElementById('blocked-domains-list');
+        if (!box) return;
+        box.innerHTML = state.blockedDomains.map(dom => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-rose-500/30 text-[11px] font-mono-code text-rose-300">
+            0.0.0.0 ${dom}
+            <button data-remove-dom="${dom}" type="button" class="text-slate-400 hover:text-white">&times;</button>
+          </span>
+        `).join('');
+      }
+
       function renderCustomPorts() {
         const el = document.getElementById('custom-ports-list');
         if (!el) return;
@@ -1431,6 +1475,7 @@
       }
 
       function renderAll() {
+        renderBlockedDomains();
         renderCustomPorts();
         renderKPIs();
         renderAlerts();
@@ -1630,6 +1675,73 @@
         } else {
           fallbackCopy(txt);
         }
+      });
+
+      document.getElementById('btn-domain-shield').addEventListener('click', () => {
+        state.domainShieldEnabled = !state.domainShieldEnabled;
+        const btn = document.getElementById('btn-domain-shield');
+        const dot = document.getElementById('ds-dot');
+        const lbl = document.getElementById('ds-label');
+        btn.setAttribute('aria-checked', String(state.domainShieldEnabled));
+        if (state.domainShieldEnabled) {
+          btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          lbl.textContent = 'Anti-Phishing & Spyware: ON';
+          showToast('Anti-Phishing & Spyware Domain Shield enabled.', 'emerald');
+        } else {
+          btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors bg-slate-800 border-slate-700 text-slate-400';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          lbl.textContent = 'Anti-Phishing & Spyware: OFF';
+          showToast('Domain Shield paused.', 'amber');
+        }
+      });
+
+      document.getElementById('btn-test-spyware').addEventListener('click', () => {
+        const ip = '203.0.113.94';
+        if (state.domainShieldEnabled) {
+          blockIP(ip, 'Spyware Beaconing & Phishing Domain Blocked (spyware-telemetry-beacon.example)');
+          showPopupAlert({
+            ip,
+            title: 'Spyware Beacon Stopped',
+            detail: 'Blocked spyware-telemetry-beacon.example -> 0.0.0.0 (Port 5555).',
+            severity: 'critical',
+            autoBlocked: true
+          });
+        } else {
+          showPopupAlert({
+            ip,
+            title: 'Spyware Beacon Detected (Shield OFF)',
+            detail: 'Turn Anti-Phishing & Spyware Shield ON to auto-block spyware domains.',
+            severity: 'critical',
+            autoBlocked: false
+          });
+        }
+      });
+
+      document.getElementById('form-block-domain').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-block-domain');
+        const dom = input.value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+        if (!dom || !dom.includes('.')) { showToast('Enter a valid domain name (e.g. evil-login.xyz).', 'amber'); return; }
+        if (['plex.tv', 'plex.direct', 'getchannels.com', 'localhost'].some(p => dom === p || dom.endsWith('.' + p))) {
+          showToast(`${dom} is protected (Plex / Channels DVR) and will not be blocked.`, 'amber');
+          return;
+        }
+        if (!state.blockedDomains.includes(dom)) {
+          state.blockedDomains.unshift(dom);
+          renderBlockedDomains();
+          showToast(`Blocked domain ${dom} -> 0.0.0.0`, 'rose');
+        }
+        input.value = '';
+      });
+
+      document.getElementById('blocked-domains-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-remove-dom]');
+        if (!btn) return;
+        const dom = btn.dataset.removeDom;
+        state.blockedDomains = state.blockedDomains.filter(d => d !== dom);
+        renderBlockedDomains();
+        showToast(`Unblocked domain ${dom}.`, 'emerald');
       });
 
       document.getElementById('form-link-check').addEventListener('submit', (e) => {
