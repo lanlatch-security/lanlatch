@@ -479,6 +479,46 @@
         </section>
       </div>
 
+      <!-- Trace Abuser IP Location & ISP -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i>
+              <h2 class="text-sm sm:text-base font-semibold text-white">Trace Abuser IP Location &amp; ISP</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Looks up the attacker IP's country, approximate city/region, ISP, and ASN via public geolocation (shows ISP hub, not street address).</p>
+          </div>
+          <form id="form-trace-ip" class="flex flex-wrap items-center gap-2">
+            <input id="input-trace-ip" type="text" placeholder="Enter any public IPv4 (e.g. 8.8.8.8)"
+              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-slate-100 w-56 focus:outline-none focus:border-fuchsia-500" />
+            <button id="btn-trace-ip" type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-fuchsia-600 hover:bg-fuchsia-500 text-white transition-colors">
+              <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+              Trace IP
+            </button>
+          </form>
+        </div>
+
+        <div id="trace-result-card" class="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-slate-950/80 border border-slate-800 p-4 text-xs">
+          <div>
+            <span class="text-[11px] text-slate-500 block">Location (City / Country)</span>
+            <span id="trace-location" class="font-semibold text-slate-200 mt-0.5 block">Enter an IP &amp; click Trace</span>
+          </div>
+          <div>
+            <span class="text-[11px] text-slate-500 block">ISP / Network Owner</span>
+            <span id="trace-isp" class="font-semibold text-slate-200 mt-0.5 block">—</span>
+          </div>
+          <div>
+            <span class="text-[11px] text-slate-500 block">ASN / Organization</span>
+            <span id="trace-asn" class="font-mono-code text-slate-300 mt-0.5 block">—</span>
+          </div>
+          <div>
+            <span class="text-[11px] text-slate-500 block">Approx. Coordinates</span>
+            <span id="trace-coords" class="font-mono-code text-slate-300 mt-0.5 block">—</span>
+          </div>
+        </div>
+      </section>
+
       <!-- Automated ISP Abuse Report Generator -->
       <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -521,6 +561,76 @@
         </div>
         <pre id="abuse-report-output" class="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs font-mono-code text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed min-h-[140px]">Select an attacker IP above and click "Generate Report" to create a ready-to-send ISP abuse incident report.</pre>
       </section>
+
+      <!-- All-in-One Personal Security Toolkit -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Phishing & Suspicious Link Checker -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="link-2" class="w-4 h-4 text-amber-400"></i>
+            <h2 class="text-sm font-semibold text-white">Phishing Link Checker</h2>
+          </div>
+          <p class="text-xs text-slate-400">Analyzes links locally for phishing tricks without visiting them.</p>
+          <form id="form-link-check" class="flex gap-2">
+            <input id="input-link-url" type="text" placeholder="Paste suspicious URL..."
+              class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+            <button type="submit" class="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition-colors">Check</button>
+          </form>
+          <div id="link-check-result" class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-400">
+            Paste any link above to inspect for IP hosts, lookalike domains, or redirect tricks.
+          </div>
+        </section>
+
+        <!-- Offline Password Strength & Generator -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="key-round" class="w-4 h-4 text-emerald-400"></i>
+              <h2 class="text-sm font-semibold text-white">Password Checker</h2>
+            </div>
+            <button id="btn-gen-pw" type="button" class="text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/25 transition-colors">
+              Generate Strong
+            </button>
+          </div>
+          <p class="text-xs text-slate-400">100% offline in your browser — never sent anywhere.</p>
+          <input id="input-pw-check" type="text" autocomplete="off" placeholder="Type or generate a password..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono-code text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500" />
+          <div class="space-y-1.5">
+            <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div id="pw-bar" class="h-full w-0 bg-slate-600 transition-all duration-200"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+              <span id="pw-label" class="font-semibold text-slate-400">Waiting for input</span>
+              <span id="pw-entropy" class="font-mono-code text-slate-500">0 bits</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Free Malware-Blocking DNS Shield -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="globe-lock" class="w-4 h-4 text-sky-400"></i>
+            <h2 class="text-sm font-semibold text-white">Free DNS Malware Shield</h2>
+          </div>
+          <p class="text-xs text-slate-400">Set your router or PC DNS to block malicious sites before they load:</p>
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div>
+                <span class="font-semibold text-white block">Quad9 (Malware Blocking)</span>
+                <span class="font-mono-code text-[11px] text-sky-300">9.9.9.9 / 149.112.112.112</span>
+              </div>
+              <button data-copy-dns="9.9.9.9" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Copy</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div>
+                <span class="font-semibold text-white block">Cloudflare Security DNS</span>
+                <span class="font-mono-code text-[11px] text-sky-300">1.1.1.2 / 1.0.0.2</span>
+              </div>
+              <button data-copy-dns="1.1.1.2" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Copy</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <!-- VIEW 3: GITHUB PAGES & COMPUTER SETUP -->
@@ -619,6 +729,7 @@
         banHours: 24,
         honeypotEnabled: true,
         honeypotCatches: 0,
+        tracedByIp: {},
         auditFindings: [
           { port: 445, service: 'SMB File Sharing', exposure: '0.0.0.0 (All Interfaces)', risk: 'high', recommendation: 'Restrict SMB port 445 to private LAN or disable if unused.' },
           { port: 3389, service: 'Remote Desktop (RDP)', exposure: '0.0.0.0 (All Interfaces)', risk: 'high', recommendation: 'Put RDP behind a VPN or disable Remote Desktop when not needed.' },
@@ -1328,6 +1439,7 @@
           '=== LanLatch™ Network Abuse Incident Report ===',
           `Generated (UTC): ${utc}`,
           `Source IP:       ${ip}`,
+          state.tracedByIp[ip] ? `Traced Location: ${state.tracedByIp[ip].location} | ISP: ${state.tracedByIp[ip].isp} (${state.tracedByIp[ip].asn})` : `Traced Location: Not traced yet (use Trace IP above)`,
           `Incident Type:   ${reason}`,
           `Targeted Ports:  ${ports}`,
           `Observed Hits:   ${hits}`,
@@ -1339,6 +1451,80 @@
           'against this host. Please investigate or mitigate abusive traffic from this host.'
         ].join('\n');
       }
+
+      document.getElementById('select-report-ip').addEventListener('change', (e) => {
+        document.getElementById('input-trace-ip').value = e.target.value;
+      });
+
+      function isReservedTestIp(ip) {
+        return ip.startsWith('192.0.2.') || ip.startsWith('198.51.100.') || ip.startsWith('203.0.113.') ||
+               ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('127.');
+      }
+
+      async function runIpTrace(ip) {
+        const clean = ip.trim();
+        if (!isValidIPv4(clean)) {
+          showToast('Enter a valid IPv4 address to trace (e.g. 1.1.1.1).', 'amber');
+          return;
+        }
+        const locEl = document.getElementById('trace-location');
+        const ispEl = document.getElementById('trace-isp');
+        const asnEl = document.getElementById('trace-asn');
+        const coordEl = document.getElementById('trace-coords');
+
+        if (isReservedTestIp(clean)) {
+          const info = {
+            location: 'Reserved / Test Subnet (RFC 5737)',
+            isp: 'Simulated Attacker (Not a Live Public IP)',
+            asn: 'TEST-NET',
+            coords: 'N/A (try a real public IP)'
+          };
+          state.tracedByIp[clean] = info;
+          locEl.textContent = info.location;
+          ispEl.textContent = info.isp;
+          asnEl.textContent = info.asn;
+          coordEl.textContent = info.coords;
+          showToast(`${clean} is a safe simulator test IP — try any real public IPv4 to see live geolocation.`, 'amber');
+          return;
+        }
+
+        locEl.textContent = 'Tracing...';
+        ispEl.textContent = 'Looking up ISP...';
+        asnEl.textContent = '...';
+        coordEl.textContent = '...';
+
+        try {
+          const resp = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}`);
+          if (!resp.ok) throw new Error('Lookup failed');
+          const data = await resp.json();
+          if (data.success === false) {
+            throw new Error(data.message || 'No geolocation record');
+          }
+          const info = {
+            location: [data.city, data.region, data.country].filter(Boolean).join(', ') || 'Unknown',
+            isp: (data.connection && (data.connection.isp || data.connection.org)) || 'Unknown ISP',
+            asn: (data.connection && data.connection.asn) ? `AS${data.connection.asn}` : 'Unknown ASN',
+            coords: (data.latitude != null && data.longitude != null) ? `${Number(data.latitude).toFixed(3)}, ${Number(data.longitude).toFixed(3)}` : 'N/A'
+          };
+          state.tracedByIp[clean] = info;
+          locEl.textContent = info.location;
+          ispEl.textContent = info.isp;
+          asnEl.textContent = info.asn;
+          coordEl.textContent = info.coords;
+          showToast(`Traced ${clean} to ${info.location} (${info.isp}).`, 'emerald');
+        } catch (err) {
+          locEl.textContent = 'Lookup unavailable';
+          ispEl.textContent = 'Offline or rate-limited';
+          asnEl.textContent = 'Run local agent /api/trace';
+          coordEl.textContent = '—';
+          showToast('Live IP lookup could not reach ipwho.is — try again or use the local agent.', 'amber');
+        }
+      }
+
+      document.getElementById('form-trace-ip').addEventListener('submit', (e) => {
+        e.preventDefault();
+        runIpTrace(document.getElementById('input-trace-ip').value);
+      });
 
       document.getElementById('select-isp-preset').addEventListener('change', (e) => {
         const emailInput = document.getElementById('input-isp-email');
@@ -1380,6 +1566,107 @@
         } else {
           fallbackCopy(txt);
         }
+      });
+
+      document.getElementById('form-link-check').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = document.getElementById('input-link-url').value.trim();
+        const out = document.getElementById('link-check-result');
+        if (!raw) { showToast('Paste a URL to inspect.', 'amber'); return; }
+        let parsed;
+        try {
+          parsed = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+        } catch (_) {
+          out.innerHTML = '<span class="text-rose-300 font-semibold">Invalid URL format.</span>';
+          return;
+        }
+        const flags = [];
+        const host = parsed.hostname.toLowerCase();
+        if (parsed.protocol !== 'https:') flags.push('Unencrypted HTTP (no HTTPS)');
+        if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) flags.push('Uses a raw IP address instead of a domain name');
+        if (host.includes('xn--')) flags.push('Contains Punycode (possible lookalike domain spoofing)');
+        if (raw.includes('@')) flags.push('Contains "@" symbol (classic URL destination-hiding trick)');
+        if (host.split('.').length >= 4) flags.push('Excessive subdomains (often used to mimic trusted brands)');
+        if (['bit.ly', 'tinyurl.com', 't.co', 'rb.gy', 'is.gd'].includes(host)) flags.push('URL shortener hides final destination');
+        if (/\.(zip|mov|xyz|top|click|tk|ml|ga|cf)$/i.test(host) && /(login|verify|secure|bank|wallet|account|reset)/i.test(raw)) {
+          flags.push('High-risk TLD paired with login/account keywords');
+        }
+        if (flags.length === 0) {
+          out.innerHTML = `<span class="text-emerald-300 font-semibold">Low Risk</span><p class="text-slate-300 mt-1">No obvious phishing URL tricks found for <span class="font-mono-code">${host}</span>. Still verify the sender before entering credentials.</p>`;
+        } else {
+          const level = flags.length >= 2 ? 'High Phishing Risk' : 'Caution';
+          const tone = flags.length >= 2 ? 'text-rose-300' : 'text-amber-300';
+          out.innerHTML = `<span class="${tone} font-semibold">${level} (${flags.length} flag${flags.length > 1 ? 's' : ''})</span><ul class="list-disc pl-4 mt-1 space-y-0.5 text-slate-300">${flags.map(f => `<li>${f}</li>`).join('')}</ul>`;
+        }
+      });
+
+      function evaluatePassword(pw) {
+        const bar = document.getElementById('pw-bar');
+        const lbl = document.getElementById('pw-label');
+        const ent = document.getElementById('pw-entropy');
+        if (!pw) {
+          bar.style.width = '0%';
+          bar.className = 'h-full w-0 bg-slate-600 transition-all duration-200';
+          lbl.textContent = 'Waiting for input';
+          lbl.className = 'font-semibold text-slate-400';
+          ent.textContent = '0 bits';
+          return;
+        }
+        let pool = 0;
+        if (/[a-z]/.test(pw)) pool += 26;
+        if (/[A-Z]/.test(pw)) pool += 26;
+        if (/[0-9]/.test(pw)) pool += 10;
+        if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
+        const bits = Math.round(pw.length * Math.log2(Math.max(pool, 1)));
+        const common = ['password', '123456', 'qwerty', 'admin', 'letmein', 'welcome'].includes(pw.toLowerCase());
+        const score = common ? 10 : Math.min(100, Math.round((bits / 85) * 100));
+        ent.textContent = `${bits} bits`;
+        bar.style.width = `${Math.max(12, score)}%`;
+        if (common || bits < 40) {
+          bar.className = 'h-full bg-rose-500 transition-all duration-200';
+          lbl.textContent = 'Weak — easy to crack';
+          lbl.className = 'font-semibold text-rose-300';
+        } else if (bits < 60) {
+          bar.className = 'h-full bg-amber-500 transition-all duration-200';
+          lbl.textContent = 'Fair — make it 12+ chars';
+          lbl.className = 'font-semibold text-amber-300';
+        } else if (bits < 80) {
+          bar.className = 'h-full bg-sky-500 transition-all duration-200';
+          lbl.textContent = 'Strong';
+          lbl.className = 'font-semibold text-sky-300';
+        } else {
+          bar.className = 'h-full bg-emerald-500 transition-all duration-200';
+          lbl.textContent = 'Very Strong';
+          lbl.className = 'font-semibold text-emerald-300';
+        }
+      }
+
+      document.getElementById('input-pw-check').addEventListener('input', (e) => evaluatePassword(e.target.value));
+
+      document.getElementById('btn-gen-pw').addEventListener('click', () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
+        const arr = new Uint32Array(18);
+        window.crypto.getRandomValues(arr);
+        const pw = Array.from(arr, n => chars[n % chars.length]).join('');
+        const input = document.getElementById('input-pw-check');
+        input.value = pw;
+        evaluatePassword(pw);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(pw).then(() => showToast('Generated & copied strong 18-char password!', 'emerald')).catch(() => fallbackCopy(pw));
+        } else {
+          fallbackCopy(pw);
+        }
+      });
+
+      document.querySelectorAll('button[data-copy-dns]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dns = btn.dataset.copyDns;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(dns).then(() => showToast(`Copied DNS ${dns} to clipboard!`, 'emerald')).catch(() => fallbackCopy(dns));
+          } else {
+            fallbackCopy(dns);
+          }
+        });
       });
 
       document.getElementById('btn-dl-report').addEventListener('click', () => {

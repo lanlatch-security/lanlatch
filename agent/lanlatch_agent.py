@@ -360,6 +360,45 @@ class LanLatchEngine:
             pass
         return findings
 
+    def trace_ip_location(self, ip: str) -> dict:
+        """Traces approximate city/country, ISP, and ASN via free public ipwho.is API."""
+        if not is_valid_ip(ip):
+            return {"ok": False, "error": "Invalid IP"}
+        try:
+            req = urllib.request.Request(f"https://ipwho.is/{ip}", headers={"User-Agent": "LanLatch/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if not data.get("success", True):
+                return {"ok": False, "error": data.get("message", "Lookup failed")}
+            conn = data.get("connection") or {}
+            return {
+                "ok": True,
+                "ip": ip,
+                "city": data.get("city", ""),
+                "region": data.get("region", ""),
+                "country": data.get("country", ""),
+                "isp": conn.get("isp") or conn.get("org") or "Unknown",
+                "asn": f"AS{conn['asn']}" if conn.get("asn") else "Unknown",
+                "latitude": data.get("latitude"),
+                "longitude": data.get("longitude"),
+            }
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def lookup_rdap_abuse_email(self, ip: str) -> str:
+        """Queries free public RDAP to find the attacker network's registered abuse email."""
+        try:
+            req = urllib.request.Request(f"https://rdap.arin.net/registry/ip/{ip}", headers={"User-Agent": "LanLatch/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                raw = resp.read().decode("utf-8", errors="ignore")
+            emails = re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", raw)
+            for em in emails:
+                if "abuse" in em.lower():
+                    return em
+            return emails[0] if emails else ""
+        except Exception:
+            return ""
+
     def generate_abuse_report(self, ip: str) -> str:
         """Generates a clean forensic abuse report ready to submit to an ISP or AbuseIPDB."""
         with self.lock:
@@ -640,11 +679,16 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
                 count = engine.unblock_all()
                 return self._send_json(200, {"ok": True, "removed": count})
 
+            if self.path == "/api/trace":
+                ip = str(payload.get("ip", "")).strip()
+                res = engine.trace_ip_location(ip)
+                return self._send_json(200 if res.get("ok") else 400, res)
+
             if self.path == "/api/abuse-report":
                 ip = str(payload.get("ip", "")).strip()
                 if not is_valid_ip(ip):
                     return self._send_json(400, {"ok": False, "message": "Invalid IP"})
-                return self._send_json(200, {"ok": True, "report": engine.generate_abuse_report(ip)})
+                return self._send_json(200, {"ok": True, "report": engine.generate_abuse_report(ip), "abuseEmail": engine.lookup_rdap_abuse_email(ip)})
 
             if self.path == "/api/blacklist":
                 entry = str(payload.get("ip", "")).strip()
