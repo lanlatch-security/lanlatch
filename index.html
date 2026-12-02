@@ -786,6 +786,45 @@
     </div>
   </div>
 
+  <!-- Floating Free AI Security Assistant Button & Drawer -->
+  <button id="btn-open-ai" type="button" aria-label="Open LanLatch AI Assistant"
+    class="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white text-xs sm:text-sm font-semibold shadow-2xl border border-emerald-400/30 transition-all">
+    <i data-lucide="sparkles" class="w-4 h-4"></i>
+    <span>Ask LanLatch AI (Free)</span>
+  </button>
+
+  <aside id="ai-drawer" class="hidden fixed bottom-20 left-5 z-50 w-[calc(100vw-2.5rem)] max-w-md h-[480px] max-h-[75vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-800 bg-slate-950/90 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div>
+          <h3 class="text-xs sm:text-sm font-semibold text-white">LanLatch™ AI Assistant</h3>
+          <p class="text-[10px] text-emerald-300">100% Free • Private On-Device Helper</p>
+        </div>
+      </div>
+      <button id="btn-close-ai" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1.5">&times;</button>
+    </div>
+
+    <div id="ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="px-3 py-2 border-t border-slate-800/80 bg-slate-950/60 flex flex-wrap gap-1.5">
+      <button data-ai-prompt="What is going on right now?" type="button" class="ai-chip px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 transition-colors">What's going on?</button>
+      <button data-ai-prompt="Block all active alerts" type="button" class="ai-chip px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-rose-300 border border-slate-700 transition-colors">Block all threats</button>
+      <button data-ai-prompt="Are Plex and Channels DVR safe?" type="button" class="ai-chip px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-sky-300 border border-slate-700 transition-colors">Plex &amp; Channels?</button>
+      <button data-ai-prompt="How do I report to my ISP?" type="button" class="ai-chip px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-emerald-300 border border-slate-700 transition-colors">Report to ISP</button>
+    </div>
+
+    <form id="form-ai-chat" class="p-3 border-t border-slate-800 bg-slate-950 flex gap-2">
+      <input id="input-ai-chat" type="text" placeholder="Ask what's happening or say 'turn on auto-block'..."
+        class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500" />
+      <button type="submit" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">Send</button>
+    </form>
+  </aside>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl">
     <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -2227,6 +2266,167 @@
           document.getElementById('kpi-connections').textContent = state.connectionsPerMin;
         }, 3000);
       }
+
+      // --- Free On-Device LanLatch AI Assistant ---
+      const aiHistory = [
+        {
+          role: 'ai',
+          text: 'Hi! I\'m your free built-in LanLatch™ AI Assistant. Ask me what\'s happening on your network, what a port or alert means, or tell me to do things like "block all active alerts", "turn on auto-block", or "open Active Defense".'
+        }
+      ];
+
+      function renderAiMessages() {
+        const box = document.getElementById('ai-messages');
+        if (!box) return;
+        box.innerHTML = aiHistory.map(m => {
+          const isUser = m.role === 'user';
+          return `
+            <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[88%] rounded-2xl px-3 py-2 leading-relaxed whitespace-pre-line ${
+                isUser
+                  ? 'bg-emerald-600 text-white rounded-br-sm'
+                  : 'bg-slate-800/90 text-slate-200 border border-slate-700/80 rounded-bl-sm'
+              }">${m.text}</div>
+            </div>
+          `;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function generateAiReply(rawInput) {
+        const q = rawInput.trim().toLowerCase();
+
+        // Action: Block all active alerts
+        if (q.includes('block all') || q.includes('stop all')) {
+          if (state.alerts.length === 0) {
+            return 'Good news — there are no active unblocked alerts right now! Your network looks calm.';
+          }
+          const targets = [...state.alerts];
+          let count = 0;
+          targets.forEach(a => {
+            if (blockIP(a.ip, `${a.type} (Blocked via LanLatch AI)`)) count++;
+          });
+          return `Done! I blocked ${count} active attacker IP${count === 1 ? '' : 's'} and added them to your Firewall Rules list. You can review or unblock any of them in the Firewall & Blacklist tab.`;
+        }
+
+        // Action: Auto-Block ON/OFF
+        if (q.includes('auto-block') || q.includes('autoblock') || q.includes('auto block')) {
+          if (q.includes('on') || q.includes('enable') || q.includes('start')) {
+            if (!state.autoBlock) document.getElementById('btn-autoblock').click();
+            return 'Auto-Block is now ON. Any newly detected intrusion will be stopped automatically while your Safe Whitelist, Home LAN, Plex, and Channels DVR stay protected.';
+          }
+          if (q.includes('off') || q.includes('disable') || q.includes('stop')) {
+            if (state.autoBlock) document.getElementById('btn-autoblock').click();
+            return 'Auto-Block is now OFF. You will still get pop-up alerts and can choose which IPs to block manually.';
+          }
+          return `Auto-Block is currently ${state.autoBlock ? 'ON' : 'OFF'}, and Auto-Block Blacklist is ${state.autoBlockBlacklist ? 'ON' : 'OFF'}. Say "turn on auto-block" or "turn off auto-block" to switch it.`;
+        }
+
+        // Action: Navigate to tabs
+        if (q.includes('open active defense') || q.includes('go to active defense') || q.includes('honeypot')) {
+          state.activeTab = 'defense';
+          renderTabs();
+          return `I opened the Active Defense tab for you. Your Decoy Honeypot Trap is ${state.honeypotEnabled ? 'ON' : 'OFF'} (${state.honeypotCatches} catches this session), and you can also run a Self-Audit, trace abuser IPs, or test the Spyware Blocker right here.`;
+        }
+
+        // Status: What is going on right now?
+        if (q.includes('going on') || q.includes('status') || q.includes('summary') || q.includes('happening') || q.includes('safe') && !q.includes('plex')) {
+          const exposedCount = state.auditFindings.filter(f => f.risk === 'high').length;
+          const lines = [
+            `Here is your live LanLatch™ briefing:`,
+            `• Traffic: ${state.connectionsPerMin} monitored connections/min (${state.monitoring ? 'Live' : 'Paused'}).`,
+            `• Active Alerts: ${state.alerts.length}${state.alerts.length > 0 ? ' — top alert is ' + state.alerts[0].ip + ' (' + state.alerts[0].type + ')' : ' (all clear!)'}.`,
+            `• Blocked IPs: ${state.blocked.length} active firewall rule${state.blocked.length === 1 ? '' : 's'} (${state.banHours === 0 ? 'Permanent' : state.banHours + 'h auto-unblock'}).`,
+            `• Shields: Auto-Block ${state.autoBlock ? 'ON' : 'OFF'} | Anti-Phishing & Spyware ${state.domainShieldEnabled ? 'ON' : 'OFF'} | Honeypot ${state.honeypotEnabled ? 'ON' : 'OFF'}.`,
+            exposedCount > 0 ? `• Self-Audit Note: ${exposedCount} exposed ports flagged (445/3389). Open Active Defense to review.` : `• Self-Audit: No high-risk exposed ports.`
+          ];
+          if (state.alerts.length > 0) lines.push('Tip: Reply "block all active alerts" and I will stop them for you right now.');
+          return lines.join('\n');
+        }
+
+        // Plex & Channels DVR check
+        if (q.includes('plex') || q.includes('channels') || q.includes('dvr') || q.includes('normal')) {
+          return `Your everyday traffic is protected:\n• Home LAN Devices (192.168.x.x / 10.x.x.x): ${state.allowPrivateLan ? 'ALLOWED' : 'OFF'}\n• Plex Media Server (32400, 32469, 1900, 5353): ${state.allowPlex ? 'ALLOWED' : 'OFF'}\n• Channels DVR (8089, 5004, 65001, 5353): ${state.allowChannelsDvr ? 'ALLOWED' : 'OFF'}\n• Everyday Web & DNS (80, 443, 53): ${state.allowWeb ? 'ALLOWED' : 'OFF'}\nYou can also allow any extra app port in the Firewall & Blacklist tab.`;
+        }
+
+        // ISP Reporting & IP Tracing
+        if (q.includes('isp') || q.includes('report') || q.includes('trace') || q.includes('location')) {
+          state.activeTab = 'defense';
+          renderTabs();
+          return 'I opened Active Defense for you! First enter the attacker IP in "Trace Abuser IP Location & ISP" to see their country & ISP, then pick your ISP email below and click "1-Click Email ISP" to open a pre-filled forensic report.';
+        }
+
+        // Phishing / Spyware help
+        if (q.includes('phish') || q.includes('spyware') || q.includes('virus') || q.includes('link')) {
+          state.activeTab = 'defense';
+          renderTabs();
+          return `Anti-Phishing & Spyware Domain Shield is currently ${state.domainShieldEnabled ? 'ON' : 'OFF'} (${state.blockedDomains.length} domains listed). I opened Active Defense — you can paste any suspicious URL into the Phishing Link Checker or click "Test Spyware Block".`;
+        }
+
+        // Port explanations
+        const portMatch = q.match(/\b(21|22|23|53|80|443|445|1337|3389|4444|5555|8089|32400)\b/);
+        if (portMatch) {
+          const p = portMatch[1];
+          const portInfo = {
+            '21': 'Port 21 is FTP (unencrypted file transfer). Usually unsafe to expose publicly.',
+            '22': 'Port 22 is SSH (remote shell). Frequently targeted by brute-force bots.',
+            '23': 'Port 23 is Telnet (unencrypted remote login). Always keep disabled.',
+            '53': 'Port 53 is DNS (domain lookups). Normal everyday traffic — allowed by LanLatch.',
+            '80': 'Port 80 is standard HTTP web traffic — allowed by LanLatch.',
+            '443': 'Port 443 is encrypted HTTPS web traffic — allowed by LanLatch.',
+            '445': 'Port 445 is SMB Windows file sharing. Never expose this to the public internet (common ransomware target).',
+            '1337': 'Port 1337 is frequently used by spyware/backdoor RATs. LanLatch flags it as critical.',
+            '3389': 'Port 3389 is Windows Remote Desktop (RDP). Top target for brute-force attacks — keep behind a VPN.',
+            '4444': 'Port 4444 is the classic Metasploit / reverse-shell C2 port. Always treat unexpected port 4444 traffic as critical.',
+            '5555': 'Port 5555 is often abused by spyware/trojan beacons or exposed Android ADB.',
+            '8089': 'Port 8089 is Channels DVR Server — safely whitelisted by LanLatch for your home network.',
+            '32400': 'Port 32400 is Plex Media Server — safely whitelisted by LanLatch for your home network.'
+          };
+          return portInfo[p];
+        }
+
+        // GitHub / Setup help
+        if (q.includes('github') || q.includes('install') || q.includes('windows') || q.includes('mac') || q.includes('linux')) {
+          state.activeTab = 'setup';
+          renderTabs();
+          return 'I opened the GitHub Setup tab! Unzip lanlatch-github-repo.zip, upload the files to your public GitHub repo, enable Settings -> Pages (main / root), and run start_windows.bat (as Admin) or sudo ./start_mac_linux.sh on your computer.';
+        }
+
+        return 'I can help explain alerts, ports (like 445, 3389, 4444, 32400, or 8089), or run actions for you! Try asking: "What is going on right now?", "Block all active alerts", "Turn on auto-block", or "Are Plex and Channels DVR safe?"';
+      }
+
+      document.getElementById('btn-open-ai').addEventListener('click', () => {
+        const drawer = document.getElementById('ai-drawer');
+        drawer.classList.toggle('hidden');
+        if (!drawer.classList.contains('hidden')) {
+          renderAiMessages();
+          document.getElementById('input-ai-chat').focus();
+        }
+      });
+
+      document.getElementById('btn-close-ai').addEventListener('click', () => {
+        document.getElementById('ai-drawer').classList.add('hidden');
+      });
+
+      function sendAiPrompt(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        aiHistory.push({ role: 'user', text: clean });
+        const reply = generateAiReply(clean);
+        aiHistory.push({ role: 'ai', text: reply });
+        renderAiMessages();
+      }
+
+      document.getElementById('form-ai-chat').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-ai-chat');
+        sendAiPrompt(input.value);
+        input.value = '';
+      });
+
+      document.querySelectorAll('.ai-chip').forEach(btn => {
+        btn.addEventListener('click', () => sendAiPrompt(btn.dataset.aiPrompt));
+      });
 
       // Initialize
       initChart();
