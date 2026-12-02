@@ -810,7 +810,21 @@
           <i data-lucide="volume-2" class="w-3 h-3"></i>
           <span id="ai-voice-out-label">Voice: OFF</span>
         </button>
+        <button id="btn-ai-settings" type="button" title="Optional Free Gemini API Key"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+          <i data-lucide="settings" class="w-3 h-3"></i>
+        </button>
         <button id="btn-close-ai" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1.5">&times;</button>
+      </div>
+    </div>
+
+    <div id="ai-settings-panel" class="hidden px-3.5 py-2.5 border-b border-slate-800 bg-slate-950/90 space-y-2 text-[11px]">
+      <p class="text-slate-300">Built-in conversational AI works free offline. Optional: paste your own free <strong>Google AI Studio</strong> Gemini key (saved only in your browser) for full cloud LLM chat:</p>
+      <div class="flex gap-1.5">
+        <input id="input-gemini-key" type="password" placeholder="Optional Gemini API key (AIza...)"
+          class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] font-mono-code text-slate-100 focus:outline-none focus:border-emerald-500" />
+        <button id="btn-save-gemini-key" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Save</button>
+        <button id="btn-clear-gemini-key" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Clear</button>
       </div>
     </div>
 
@@ -2278,7 +2292,11 @@
         }, 3000);
       }
 
-      // --- Free On-Device LanLatch AI Assistant ---
+      // --- Free Conversational LanLatch AI Assistant (Multi-Turn Memory + Optional Free Gemini Key) ---
+      const aiContext = { lastTopic: null, lastIp: null, pendingAction: null };
+      let userGeminiKey = '';
+      try { userGeminiKey = localStorage.getItem('lanlatch_gemini_key') || ''; } catch (_) {}
+
       const aiHistory = [
         {
           role: 'ai',
@@ -2306,6 +2324,68 @@
 
       function generateAiReply(rawInput) {
         const q = rawInput.trim().toLowerCase();
+
+        // Natural greetings & conversational pleasantries
+        if (/^(hi|hello|hey|yo|sup|good morning|good evening|good afternoon)\b/.test(q) && q.length < 28) {
+          return state.alerts.length > 0
+            ? `Hey! I'm keeping an eye on your network right now. You have ${state.alerts.length} active alert${state.alerts.length === 1 ? '' : 's'} — want me to summarize what's going on or block them for you?`
+            : `Hey! Everything looks calm on your network right now (${state.connectionsPerMin} connections/min, 0 active alerts). What can I help you check or set up?`;
+        }
+        if (/^(thanks|thank you|thx|awesome|cool|great|nice)\b/.test(q) && q.length < 32) {
+          return 'Anytime! I\'m right here if anything pops up or if you want to harden another part of your network.';
+        }
+
+        // Conversational confirmation of pending action ("yes", "do it", "sure", "go ahead")
+        if (aiContext.pendingAction && /^(yes|yeah|yep|sure|do it|go ahead|please|ok|okay)\b/.test(q)) {
+          const act = aiContext.pendingAction;
+          aiContext.pendingAction = null;
+          if (act === 'block_all') {
+            return generateAiReply('block all active alerts');
+          }
+          if (act === 'enable_autoblock') {
+            return generateAiReply('turn on auto-block');
+          }
+          if (act === 'open_defense') {
+            state.activeTab = 'defense';
+            renderTabs();
+            return 'Opened the Active Defense tab for you! You can review exposed ports, test the honeypot trap, or send a 1-click ISP report right here.';
+          }
+        }
+
+        // Direct natural commands with an IP address (e.g. "block 203.0.113.55", "trace 1.1.1.1", "whitelist 192.168.1.50")
+        const ipMatch = rawInput.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/);
+        if (ipMatch) {
+          const targetIp = ipMatch[1];
+          aiContext.lastIp = targetIp;
+          if (q.includes('block') && !q.includes('unblock')) {
+            const ok = blockIP(targetIp, 'Blocked via LanLatch AI Chat');
+            return ok
+              ? `Done — I blocked ${targetIp} and added it to your Firewall Rules. Want me to open Active Defense so you can trace its ISP or send an abuse report?`
+              : `I skipped blocking ${targetIp} because it is protected on your Safe Whitelist / Home LAN.`;
+          }
+          if (q.includes('whitelist') || q.includes('trust') || q.includes('allow')) {
+            addWhitelistIP(targetIp, 'Trusted via LanLatch AI');
+            return `Added ${targetIp} to your Safe Whitelist — LanLatch will never block it.`;
+          }
+          if (q.includes('trace') || q.includes('where') || q.includes('location') || q.includes('who')) {
+            state.activeTab = 'defense';
+            renderTabs();
+            document.getElementById('input-trace-ip').value = targetIp;
+            runIpTrace(targetIp);
+            return `I opened Active Defense and started tracing ${targetIp} for you — check the Trace Abuser IP Location & ISP card right there!`;
+          }
+        }
+
+        // Context-aware follow-ups ("how do I fix it?", "tell me more", "what should I do?")
+        if ((q.includes('fix it') || q.includes('close it') || q.includes('what should i do') || q.includes('tell me more')) && aiContext.lastTopic) {
+          if (aiContext.lastTopic === 'status' && state.alerts.length > 0) {
+            aiContext.pendingAction = 'block_all';
+            return `Your best move right now is to block the ${state.alerts.length} active alert${state.alerts.length === 1 ? '' : 's'} and keep Auto-Block Blacklist ON. Want me to block all of them right now? Just say "yes".`;
+          }
+          if (aiContext.lastTopic === 'port_445' || aiContext.lastTopic === 'port_3389') {
+            return 'To close exposed ports on Windows: open Windows Defender Firewall -> Inbound Rules -> disable Public profile rules for File and Printer Sharing (445) or Remote Desktop (3389), and verify your home router has no port-forwarding rules pointing to them.';
+          }
+        }
 
         // Action: Block all active alerts
         if (q.includes('block all') || q.includes('stop all')) {
@@ -2351,7 +2431,11 @@
             `• Shields: Auto-Block ${state.autoBlock ? 'ON' : 'OFF'} | Anti-Phishing & Spyware ${state.domainShieldEnabled ? 'ON' : 'OFF'} | Honeypot ${state.honeypotEnabled ? 'ON' : 'OFF'}.`,
             exposedCount > 0 ? `• Self-Audit Note: ${exposedCount} exposed ports flagged (445/3389). Open Active Defense to review.` : `• Self-Audit: No high-risk exposed ports.`
           ];
-          if (state.alerts.length > 0) lines.push('Tip: Reply "block all active alerts" and I will stop them for you right now.');
+          aiContext.lastTopic = 'status';
+          if (state.alerts.length > 0) {
+            aiContext.pendingAction = 'block_all';
+            lines.push('Want me to block those active alerts for you right now? Just reply "yes".');
+          }
           return lines.join('\n');
         }
 
@@ -2393,6 +2477,7 @@
             '8089': 'Port 8089 is Channels DVR Server — safely whitelisted by LanLatch for your home network.',
             '32400': 'Port 32400 is Plex Media Server — safely whitelisted by LanLatch for your home network.'
           };
+          aiContext.lastTopic = 'port_' + p;
           return portInfo[p];
         }
 
@@ -2518,10 +2603,73 @@
         }
       });
 
-      function sendAiPrompt(text) {
+      document.getElementById('btn-ai-settings').addEventListener('click', () => {
+        const panel = document.getElementById('ai-settings-panel');
+        panel.classList.toggle('hidden');
+        if (!panel.classList.contains('hidden')) {
+          document.getElementById('input-gemini-key').value = userGeminiKey;
+        }
+      });
+
+      document.getElementById('btn-save-gemini-key').addEventListener('click', () => {
+        userGeminiKey = document.getElementById('input-gemini-key').value.trim();
+        try { localStorage.setItem('lanlatch_gemini_key', userGeminiKey); } catch (_) {}
+        document.getElementById('ai-settings-panel').classList.add('hidden');
+        showToast(userGeminiKey ? 'Gemini API key saved locally in your browser!' : 'Switched back to built-in offline AI.', 'emerald');
+      });
+
+      document.getElementById('btn-clear-gemini-key').addEventListener('click', () => {
+        userGeminiKey = '';
+        document.getElementById('input-gemini-key').value = '';
+        try { localStorage.removeItem('lanlatch_gemini_key'); } catch (_) {}
+        showToast('Cleared Gemini API key. Using built-in offline AI.', 'amber');
+      });
+
+      async function askGeminiCloud(clean) {
+        const sysPrompt = `You are LanLatch Cyber Expert AI, a friendly, concise white-hat cybersecurity specialist built into the LanLatch app. Never give offensive/hack-back instructions. Live dashboard state: ${state.alerts.length} active alerts, ${state.blocked.length} blocked IPs, Auto-Block=${state.autoBlock ? 'ON' : 'OFF'}, Anti-Phishing/Spyware=${state.domainShieldEnabled ? 'ON' : 'OFF'}, Plex=${state.allowPlex ? 'Allowed' : 'Off'}, ChannelsDVR=${state.allowChannelsDvr ? 'Allowed' : 'Off'}. Keep answers practical, clear, and under 120 words.`;
+        const contents = aiHistory.slice(-8).map(m => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }]
+        }));
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userGeminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents
+          })
+        });
+        if (!resp.ok) throw new Error('Gemini API error');
+        const data = await resp.json();
+        const textOut = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+        if (!textOut) throw new Error('Empty reply');
+        return textOut.trim();
+      }
+
+      async function sendAiPrompt(text) {
         const clean = text.trim();
         if (!clean) return;
         aiHistory.push({ role: 'user', text: clean });
+        renderAiMessages();
+
+        // Always handle direct local app actions immediately
+        const q = clean.toLowerCase();
+        const isDirectAction = q.includes('block all') || q.includes('stop all') || q.includes('auto-block') || q.includes('autoblock') || /^(yes|yeah|yep|sure|do it)\b/.test(q) && aiContext.pendingAction;
+
+        if (userGeminiKey && !isDirectAction) {
+          aiHistory.push({ role: 'ai', text: 'Thinking...' });
+          renderAiMessages();
+          try {
+            const cloudReply = await askGeminiCloud(clean);
+            aiHistory[aiHistory.length - 1] = { role: 'ai', text: cloudReply };
+            renderAiMessages();
+            speakAiText(cloudReply);
+            return;
+          } catch (_) {
+            aiHistory.pop();
+          }
+        }
+
         const reply = generateAiReply(clean);
         aiHistory.push({ role: 'ai', text: reply });
         renderAiMessages();
