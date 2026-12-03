@@ -900,15 +900,41 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
                 question = str(payload.get("question", "")).strip()
                 if not question:
                     return self._send_json(400, {"ok": False, "error": "Empty question"})
-                # Optional free local Ollama LLM bridge (if user has Ollama installed locally)
+                # Auto-detect installed local Ollama models and feed live host context
                 try:
+                    model_name = str(payload.get("model", "")).strip()
+                    if not model_name:
+                        tags_req = urllib.request.Request("http://127.0.0.1:11434/api/tags")
+                        with urllib.request.urlopen(tags_req, timeout=3) as tresp:
+                            tags_data = json.loads(tresp.read().decode("utf-8", errors="ignore"))
+                        installed = [m.get("name", "") for m in tags_data.get("models", []) if m.get("name")]
+                        preferred = ["phi3:latest", "llama3.2:latest", "llama3.2", "llama3.1", "mistral:latest", "gemma2:latest"]
+                        model_name = next((p for p in preferred if p in installed), installed[0] if installed else "phi3:latest")
+
+                    with engine.lock:
+                        alerts_snap = list(engine.alerts[:8])
+                        blocked_snap = list(engine.blocked.values())[:8]
+                        logs_snap = list(engine.live_logs)[:10]
+                        auto_blk = engine.auto_block
+                        conns_cnt = engine.connections_count
+
+                    alerts_txt = "; ".join(
+                        f"{a['ip']} ({a['type']}, sev={a['severity']}, app={a.get('process','?')}, ports={a['ports']}, hits={a['hits']})"
+                        for a in alerts_snap
+                    ) or "None"
+                    blocked_txt = "; ".join(f"{b['ip']} ({b['reason']})" for b in blocked_snap) or "None"
+                    logs_txt = " | ".join(f"[{l['time']}] {l['message']}" for l in logs_snap) or "None"
+
                     sys_prompt = (
-                        "You are LanLatch AI, a helpful white-hat cybersecurity expert. "
-                        f"Current host state: {len(engine.alerts)} active alerts, {len(engine.blocked)} blocked IPs, "
-                        f"Auto-Block={'ON' if engine.auto_block else 'OFF'}. Give concise, defensive-only advice."
+                        "You are LanLatch Cyber Expert AI, a sharp, concise white-hat cybersecurity specialist built into LanLatch. "
+                        "Never give offensive or hack-back instructions. Use the live host telemetry below to answer specifically and practically (under 140 words).\n"
+                        f"Host OS: {platform.system()} | Connections/min: {conns_cnt} | Auto-Block: {'ON' if auto_blk else 'OFF'}\n"
+                        f"Active Alerts ({len(alerts_snap)}): {alerts_txt}\n"
+                        f"Blocked IPs ({len(blocked_snap)}): {blocked_txt}\n"
+                        f"Recent Live Logs: {logs_txt}"
                     )
                     req_body = json.dumps({
-                        "model": payload.get("model", "llama3.2"),
+                        "model": model_name,
                         "prompt": f"{sys_prompt}\n\nUser: {question}\nAssistant:",
                         "stream": False,
                     }).encode("utf-8")
@@ -917,9 +943,12 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
                         data=req_body,
                         headers={"Content-Type": "application/json"},
                     )
-                    with urllib.request.urlopen(req, timeout=20) as resp:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
                         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-                    return self._send_json(200, {"ok": True, "source": "ollama", "reply": data.get("response", "").strip()})
+                    reply_txt = data.get("response", "").strip()
+                    if reply_txt:
+                        return self._send_json(200, {"ok": True, "source": f"ollama ({model_name})", "reply": reply_txt})
+                    return self._send_json(200, {"ok": True, "source": "builtin", "reply": ""})
                 except Exception:
                     return self._send_json(200, {"ok": True, "source": "builtin", "reply": ""})
 
