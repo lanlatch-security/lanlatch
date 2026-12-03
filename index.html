@@ -1756,18 +1756,40 @@
         coordEl.textContent = '...';
 
         try {
-          const resp = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}`);
-          if (!resp.ok) throw new Error('Lookup failed');
-          const data = await resp.json();
-          if (data.success === false) {
-            throw new Error(data.message || 'No geolocation record');
+          let data = null;
+          let info = null;
+          if (isLocalAgentHost) {
+            const localResp = await fetch('/api/trace', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ip: clean })
+            });
+            if (localResp.ok) {
+              data = await localResp.json();
+              if (data && data.ok) {
+                info = {
+                  location: [data.city, data.region, data.country].filter(Boolean).join(', ') || 'Unknown',
+                  isp: data.isp || 'Unknown ISP',
+                  asn: data.asn || 'Unknown ASN',
+                  coords: (data.latitude != null && data.longitude != null) ? `${Number(data.latitude).toFixed(3)}, ${Number(data.longitude).toFixed(3)}` : 'N/A'
+                };
+              }
+            }
           }
-          const info = {
-            location: [data.city, data.region, data.country].filter(Boolean).join(', ') || 'Unknown',
-            isp: (data.connection && (data.connection.isp || data.connection.org)) || 'Unknown ISP',
-            asn: (data.connection && data.connection.asn) ? `AS${data.connection.asn}` : 'Unknown ASN',
-            coords: (data.latitude != null && data.longitude != null) ? `${Number(data.latitude).toFixed(3)}, ${Number(data.longitude).toFixed(3)}` : 'N/A'
-          };
+          if (!info) {
+            const resp = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}`);
+            if (!resp.ok) throw new Error('Lookup failed');
+            data = await resp.json();
+            if (data.success === false) {
+              throw new Error(data.message || 'No geolocation record');
+            }
+            info = {
+              location: [data.city, data.region, data.country].filter(Boolean).join(', ') || 'Unknown',
+              isp: (data.connection && (data.connection.isp || data.connection.org)) || 'Unknown ISP',
+              asn: (data.connection && data.connection.asn) ? `AS${data.connection.asn}` : 'Unknown ASN',
+              coords: (data.latitude != null && data.longitude != null) ? `${Number(data.latitude).toFixed(3)}, ${Number(data.longitude).toFixed(3)}` : 'N/A'
+            };
+          }
           state.tracedByIp[clean] = info;
           locEl.textContent = info.location;
           ispEl.textContent = info.isp;
@@ -2939,15 +2961,17 @@
           state.autoBlockBlacklist = Boolean(data.autoBlockBlacklist);
           state.alerts = Array.isArray(data.alerts) ? data.alerts : [];
           state.blocked = Array.isArray(data.blocked) ? data.blocked : [];
-          if (Array.isArray(data.logs)) {
-            const box = document.getElementById('live-logs-box');
-            if (box) {
-              box.innerHTML = data.logs.length === 0
+          const logsBox = document.getElementById('live-logs-box');
+          if (logsBox) {
+            if (Array.isArray(data.logs)) {
+              logsBox.innerHTML = data.logs.length === 0
                 ? '<div class="text-slate-500">No events logged yet.</div>'
                 : data.logs.map(l => {
                     const color = l.level === 'error' ? 'text-rose-400' : l.level === 'warn' ? 'text-amber-300' : 'text-emerald-300';
                     return `<div><span class="text-slate-500">[${escapeHtml(l.time)}]</span> <span class="${color} font-semibold">[${escapeHtml(String(l.level || 'info').toUpperCase())}]</span> ${escapeHtml(l.message)}</div>`;
                   }).join('');
+            } else {
+              logsBox.innerHTML = '<div class="text-amber-300">Connected to an older lanlatch_agent.py — close the old Command Prompt window and restart with the new agent/lanlatch_agent.py to see live logs.</div>';
             }
           }
           if (typeof data.blacklistCount === 'number') {
@@ -2993,6 +3017,52 @@
           fetch('/api/unblock-all', { method: 'POST' }).then(() => syncFromLocalAgent()).catch(() => {});
         });
 
+        const origAddWhitelistIP = addWhitelistIP;
+        addWhitelistIP = function(ip, label) {
+          const clean = String(ip || '').trim();
+          if (isValidIPv4(clean)) {
+            fetch('/api/whitelist', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ip: clean })
+            }).then(() => syncFromLocalAgent()).catch(() => {});
+          }
+          return origAddWhitelistIP(ip, label);
+        };
+
+        document.getElementById('whitelist-container').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-remove-wl]');
+          if (!btn) return;
+          fetch('/api/whitelist/remove', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip: btn.dataset.removeWl })
+          }).then(() => syncFromLocalAgent()).catch(() => {});
+        });
+
+        document.getElementById('alerts-container').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action="dismiss"]');
+          if (!btn) return;
+          fetch('/api/dismiss', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: Number(btn.dataset.id) })
+          }).then(() => syncFromLocalAgent()).catch(() => {});
+        });
+
+        document.getElementById('btn-clear-dismissed').addEventListener('click', () => {
+          fetch('/api/clear-alerts', { method: 'POST' }).then(() => syncFromLocalAgent()).catch(() => {});
+        });
+
+        document.getElementById('btn-run-audit').addEventListener('click', () => {
+          fetch('/api/audit').then(r => r.json()).then(d => {
+            if (Array.isArray(d.findings)) {
+              state.auditFindings = d.findings;
+              renderDefense();
+            }
+          }).catch(() => {});
+        });
+
         document.getElementById('btn-autoblock').addEventListener('click', () => {
           setTimeout(() => {
             fetch('/api/config', {
@@ -3001,6 +3071,24 @@
               body: JSON.stringify({ autoBlock: state.autoBlock })
             }).catch(() => {});
           }, 50);
+        });
+
+        document.getElementById('btn-autoblock-blacklist').addEventListener('click', () => {
+          setTimeout(() => {
+            fetch('/api/config', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ autoBlockBlacklist: state.autoBlockBlacklist })
+            }).catch(() => {});
+          }, 50);
+        });
+
+        document.getElementById('select-ban-hours').addEventListener('change', (e) => {
+          fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ banHours: Number(e.target.value) })
+          }).catch(() => {});
         });
 
         syncFromLocalAgent();
