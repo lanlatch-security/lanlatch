@@ -221,7 +221,7 @@ class FirewallManager:
         if self.dry_run:
             return True, f"[DRY-RUN] Would run: {' '.join(cmd)}"
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
             ok = proc.returncode == 0
             msg = (proc.stdout or proc.stderr or "").strip()
             return ok, msg
@@ -232,7 +232,7 @@ class FirewallManager:
         if not is_valid_ip(ip):
             return False, "Invalid IP address"
         if self.dry_run:
-            return True, f"[DRY-RUN] Simulated inbound firewall rule for {ip}"
+            return True, f"[DRY-RUN] Simulated firewall rule for {ip}"
         rule = f"LanLatch_Block_{ip.replace('.', '_').replace(':', '_')}"
 
         if self.os_name == "windows":
@@ -371,7 +371,9 @@ class LanLatchEngine:
         self.ban_hours = max(0, int(ban_hours))
         self.port_scan_threshold = port_scan_threshold
         self.flood_threshold = flood_threshold
+        self.whitelist_path = blacklist_path.parent / "whitelist.txt"
         self.whitelist = get_local_ips()
+        self._load_user_whitelist()
         self.allow_private_lan = True  # Never block home LAN devices (TVs, phones, Plex/Channels clients)
         self.allowed_ports = set(DEFAULT_ALLOWED_PORTS)
         self.blacklist_ips = set()
@@ -382,9 +384,68 @@ class LanLatchEngine:
         self.honeypot_ports = []
         self.next_alert_id = 1
         self.recent_events = collections.deque()
+        self.live_logs = collections.deque(maxlen=200)
         self.connections_count = 0
         self.running = True
         self.load_blacklist()
+        self.add_log(
+            f"LanLatch agent initialized ({platform.system()}, {'Dry-Run' if dry_run else 'Active Firewall'}, "
+            f"{len(self.blacklist_ips) + len(self.blacklist_nets)} blacklist entries).",
+            "info",
+        )
+
+    def add_log(self, message: str, level: str = "info"):
+        ts = datetime.now().strftime("%H:%M:%S")
+        entry = {"time": ts, "level": level, "message": message}
+        with self.lock:
+            self.live_logs.appendleft(entry)
+        print(f"[{ts}] [{level.upper()}] {message}")
+
+    def _add_log_unlocked(self, message: str, level: str = "info"):
+        ts = datetime.now().strftime("%H:%M:%S")
+        self.live_logs.appendleft({"time": ts, "level": level, "message": message})
+        print(f"[{ts}] [{level.upper()}] {message}")
+
+    def _load_user_whitelist(self):
+        if self.whitelist_path.exists():
+            for line in self.whitelist_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                token = line.split("#")[0].strip()
+                if token and is_valid_ip(token):
+                    self.whitelist.add(token)
+
+    def _save_user_whitelist_unlocked(self):
+        try:
+            self.whitelist_path.parent.mkdir(parents=True, exist_ok=True)
+            lines = ["# LanLatch User-Trusted Safe Whitelist (one IP per line)"] + sorted(self.whitelist)
+            self.whitelist_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+
+    def trust_ip(self, ip: str) -> tuple[bool, str]:
+        if not is_valid_ip(ip):
+            return False, "Invalid IP address"
+        with self.lock:
+            self.whitelist.add(ip)
+            self._save_user_whitelist_unlocked()
+            self.alerts = [a for a in self.alerts if a["ip"] != ip]
+            self.recent_events = collections.deque(
+                e for e in self.recent_events if e[1] != ip
+            )
+            was_blocked = ip in self.blocked
+            if was_blocked:
+                self.firewall.unblock_ip(ip)
+                self.blocked.pop(ip, None)
+            self._add_log_unlocked(f"Trusted IP {ip} (added to Safe Whitelist & cleared alerts).", "info")
+        return True, f"Trusted {ip}"
+
+    def remove_whitelist_ip(self, ip: str) -> tuple[bool, str]:
+        if ip in ("127.0.0.1", "::1"):
+            return False, "Cannot remove loopback"
+        with self.lock:
+            self.whitelist.discard(ip)
+            self._save_user_whitelist_unlocked()
+            self._add_log_unlocked(f"Removed {ip} from Safe Whitelist.", "info")
+        return True, f"Removed {ip}"
 
     def load_blacklist(self):
         ips = set()
@@ -471,28 +532,54 @@ class LanLatchEngine:
         return findings
 
     def trace_ip_location(self, ip: str) -> dict:
-        """Traces approximate city/country, ISP, and ASN via free public ipwho.is API."""
+        """Traces approximate city/country, ISP, and ASN via ipwho.is with automatic ip-api.com fallback."""
         if not is_valid_ip(ip):
             return {"ok": False, "error": "Invalid IP"}
+        # Primary: ipwho.is (HTTPS)
         try:
             req = urllib.request.Request(f"https://ipwho.is/{ip}", headers={"User-Agent": "LanLatch/1.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=6) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            if not data.get("success", True):
-                return {"ok": False, "error": data.get("message", "Lookup failed")}
-            conn = data.get("connection") or {}
-            return {
-                "ok": True,
-                "ip": ip,
-                "city": data.get("city", ""),
-                "region": data.get("region", ""),
-                "country": data.get("country", ""),
-                "isp": conn.get("isp") or conn.get("org") or "Unknown",
-                "asn": f"AS{conn['asn']}" if conn.get("asn") else "Unknown",
-                "latitude": data.get("latitude"),
-                "longitude": data.get("longitude"),
-            }
+            if data.get("success", True) is not False:
+                conn = data.get("connection") or {}
+                res = {
+                    "ok": True,
+                    "ip": ip,
+                    "city": data.get("city", ""),
+                    "region": data.get("region", ""),
+                    "country": data.get("country", ""),
+                    "isp": conn.get("isp") or conn.get("org") or "Unknown",
+                    "asn": f"AS{conn['asn']}" if conn.get("asn") else "Unknown",
+                    "latitude": data.get("latitude"),
+                    "longitude": data.get("longitude"),
+                }
+                self.add_log(f"Traced IP {ip} -> {res['city']}, {res['country']} ({res['isp']})", "info")
+                return res
+        except Exception:
+            pass
+
+        # Fallback: ip-api.com (HTTP, avoids local SSL cert issues)
+        try:
+            req = urllib.request.Request(f"http://ip-api.com/json/{ip}", headers={"User-Agent": "LanLatch/1.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("status") == "success":
+                res = {
+                    "ok": True,
+                    "ip": ip,
+                    "city": data.get("city", ""),
+                    "region": data.get("regionName", ""),
+                    "country": data.get("country", ""),
+                    "isp": data.get("isp") or data.get("org") or "Unknown",
+                    "asn": data.get("as") or "Unknown",
+                    "latitude": data.get("lat"),
+                    "longitude": data.get("lon"),
+                }
+                self.add_log(f"Traced IP {ip} -> {res['city']}, {res['country']} ({res['isp']})", "info")
+                return res
+            return {"ok": False, "error": data.get("message", "Lookup failed")}
         except Exception as exc:
+            self.add_log(f"IP trace failed for {ip}: {exc}", "warn")
             return {"ok": False, "error": str(exc)}
 
     def lookup_rdap_abuse_email(self, ip: str) -> str:
@@ -681,8 +768,10 @@ class LanLatchEngine:
             ok, msg = self.firewall.block_ip(ip)
             if ok:
                 self.blocked[ip] = self._make_block_record(ip, f"{reason} (Auto-Blocked)", msg)
+                self._add_log_unlocked(f"Auto-blocked {ip} ({reason}) [{process_name}]", "warn")
                 return
 
+        self._add_log_unlocked(f"Alert [{severity.upper()}]: {ip} — {reason} [{process_name}]", "error")
         self.alerts.insert(0, {
             "id": self.next_alert_id,
             "ip": ip,
@@ -700,17 +789,22 @@ class LanLatchEngine:
     def block_ip(self, ip: str, reason: str = "Manual Block") -> tuple[bool, str]:
         with self.lock:
             if self.is_trusted_ip(ip):
+                self._add_log_unlocked(f"Skipped blocking trusted IP {ip}", "info")
                 return False, f"{ip} is protected (Safe Whitelist / Home LAN)"
             ok, msg = self.firewall.block_ip(ip)
             if ok:
                 self.blocked[ip] = self._make_block_record(ip, reason, msg)
                 self.alerts = [a for a in self.alerts if a["ip"] != ip]
+                self._add_log_unlocked(f"Blocked inbound IP {ip} — {reason}", "warn")
+            else:
+                self._add_log_unlocked(f"Failed to block {ip}: {msg}", "error")
             return ok, msg
 
     def unblock_ip(self, ip: str) -> tuple[bool, str]:
         with self.lock:
             ok, msg = self.firewall.unblock_ip(ip)
             self.blocked.pop(ip, None)
+            self._add_log_unlocked(f"Unblocked IP {ip}", "info")
             return ok, msg
 
     def unblock_all(self) -> int:
@@ -719,6 +813,7 @@ class LanLatchEngine:
         for ip in ips:
             self.unblock_ip(ip)
         self.firewall.unblock_all_rules()
+        self.add_log("Removed all LanLatch firewall rules.", "info")
         return len(ips)
 
     def get_state(self) -> dict:
@@ -738,7 +833,8 @@ class LanLatchEngine:
                 "blocked": list(self.blocked.values()),
                 "allowPrivateLan": self.allow_private_lan,
                 "allowedPorts": sorted(self.allowed_ports),
-                "whitelist": sorted(self.whitelist)
+                "whitelist": sorted(self.whitelist),
+                "logs": list(self.live_logs),
             }
 
 
@@ -794,6 +890,11 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
             if self.path == "/api/unblock-all":
                 count = engine.unblock_all()
                 return self._send_json(200, {"ok": True, "removed": count})
+
+            if self.path == "/api/clear-logs":
+                with engine.lock:
+                    engine.live_logs.clear()
+                return self._send_json(200, {"ok": True})
 
             if self.path == "/api/ai-chat":
                 question = str(payload.get("question", "")).strip()
@@ -860,10 +961,29 @@ def make_handler(engine: LanLatchEngine, web_root: Path):
 
             if self.path == "/api/whitelist":
                 ip = str(payload.get("ip", "")).strip()
-                if not is_valid_ip(ip):
-                    return self._send_json(400, {"ok": False, "message": "Invalid IP"})
+                ok, msg = engine.trust_ip(ip)
+                return self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+
+            if self.path == "/api/whitelist/remove":
+                ip = str(payload.get("ip", "")).strip()
+                ok, msg = engine.remove_whitelist_ip(ip)
+                return self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+
+            if self.path == "/api/dismiss":
+                alert_id = payload.get("id")
+                ip = str(payload.get("ip", "")).strip()
                 with engine.lock:
-                    engine.whitelist.add(ip)
+                    engine.alerts = [
+                        a for a in engine.alerts
+                        if (alert_id is None or a["id"] != alert_id) and (not ip or a["ip"] != ip)
+                    ]
+                    engine._add_log_unlocked(f"Dismissed alert for {ip or alert_id}.", "info")
+                return self._send_json(200, {"ok": True})
+
+            if self.path == "/api/clear-alerts":
+                with engine.lock:
+                    engine.alerts.clear()
+                    engine._add_log_unlocked("Cleared all active alerts.", "info")
                 return self._send_json(200, {"ok": True})
 
             self._send_json(404, {"error": "Unknown endpoint"})
@@ -886,7 +1006,7 @@ def main():
     parser.add_argument("--sync-domains", action="store_true", help="Download free phishing & spyware domain blocklists")
     parser.add_argument("--enable-domain-shield", action="store_true", help="Block phishing & spyware domains via OS hosts file")
     parser.add_argument("--disable-domain-shield", action="store_true", help="Remove LanLatch domain shield from OS hosts file")
-    parser.add_argument("--unblock-all", action="store_true", help="Remove all LanLatch firewall blocks and exit")
+    parser.add_argument("--unblock-all", action="store_true", help="Remove all tracked blocks and exit")
     args = parser.parse_args()
 
     web_root = resource_base_dir()
@@ -942,7 +1062,7 @@ def main():
                 if stale:
                     added = sync_community_blacklist(blacklist_path, engine.whitelist)
                     engine.load_blacklist()
-                    print(f"  Auto-synced live threat feeds (+{added} entries; {len(engine.blacklist_ips) + len(engine.blacklist_nets)} total).")
+                    engine.add_log(f"Auto-synced live threat feeds (+{added} entries; {len(engine.blacklist_ips) + len(engine.blacklist_nets)} total).", "info")
             except Exception:
                 pass
         threading.Thread(target=startup_sync, daemon=True).start()
